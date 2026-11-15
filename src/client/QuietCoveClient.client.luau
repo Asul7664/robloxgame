@@ -14,6 +14,9 @@ local WaterJump = require(script.Parent:WaitForChild("WaterJump"))
 local VoyageUI = require(script.Parent:WaitForChild("VoyageUI"))
 local QuestUI = require(script.Parent:WaitForChild("QuestUI"))
 local NPCDialogue = require(script.Parent:WaitForChild("NPCDialogue"))
+local MobileControls = require(script.Parent:WaitForChild("MobileControls"))
+local ModalController = require(script.Parent:WaitForChild("ModalController"))
+local touchMode = MobileControls.IsTouch()
 local DodgeSettings = require(shared:WaitForChild("SideDodge"))
 local SideDodgeController = require(script.Parent:WaitForChild("SideDodgeController"))
 local ModelPreview = require(script.Parent:WaitForChild("ModelPreview"))
@@ -29,7 +32,7 @@ local function landingPlaying()
     -- not be mounted. An active local visual must also finish before the card.
     return workspace:GetServerTimeNow() < landingEndsAt or landingEffects:OwnerPlaying()
 end
-local voyage, quests, dodge, dialogue
+local voyage, quests, dodge, dialogue, mobile, modalController
 local function talking()return dialogue~=nil and dialogue:IsOpen()end
 local Action, Update = shared:WaitForChild("Action"), shared:WaitForChild("Update")
 local C = require(shared:WaitForChild("VisualTheme")).UI
@@ -54,6 +57,7 @@ local function button(parent, content, size, position, bg)
     rounded(b, 10); return b
 end
 local gui = create("ScreenGui", {Name = "QuietCoveUI", ResetOnSpawn = false, IgnoreGuiInset = false,
+    ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
     DisplayOrder = 10, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, player:WaitForChild("PlayerGui"))
 local header = create("Frame", {Name = "Header", Size = UDim2.new(1, -24, 0, 84), Position = UDim2.fromOffset(12, 10),
     BackgroundColor3 = C.Bg, BackgroundTransparency = 0.08, BorderSizePixel = 0}, gui)
@@ -187,6 +191,7 @@ create("UISizeConstraint", {MaxSize = Vector2.new(660, 510)}, modal)
 local modalTitle = text(modal, "CATCH", UDim2.new(1, -80, 0, 42), UDim2.fromOffset(14, 5), 20)
 modalTitle.Font = Enum.Font.GothamBold
 local closeButton = button(modal, "×", UDim2.fromOffset(40, 34), UDim2.new(1, -50, 0, 10), C.Panel)
+closeButton.Size = UDim2.fromOffset(44, 44); closeButton.Position = UDim2.new(1, -50, 0, 4)
 closeButton.TextColor3 = C.Ink; closeButton.TextSize = 25
 local bagTab = button(modal, "CATCH", UDim2.new(0.5, -17, 0, 30), UDim2.fromOffset(12, 51), C.Aqua)
 local bookTab = button(modal, "BESTIARY", UDim2.new(0.5, -17, 0, 30), UDim2.new(0.5, 5, 0, 51), C.Panel)
@@ -196,6 +201,7 @@ local scroll = create("ScrollingFrame", {Size = UDim2.new(1, -24, 1, -101), Posi
     CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y}, modal)
 create("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, scroll)
+local modalNotice = text(modal, "", UDim2.new(1,-24,0,38), UDim2.new(0,12,1,-42), 12, C.Gold)
 local data = nil
 local stageName, sessionId, chargeStarted, hookDeadline, hookWindow = "Idle", nil, 0, 0, Config.HookWindow
 local activeInput, holding, pendingRelease = nil, false, false
@@ -230,7 +236,7 @@ local function renderModal()
     local shopMode = shownMode == "shop" or shownMode == "weapons"
     bagTab.Visible = not shopMode; bookTab.Visible = not shopMode
     scroll.Position = UDim2.fromOffset(12, shopMode and 55 or 91)
-    scroll.Size = UDim2.new(1, -24, 1, shopMode and -65 or -101)
+    scroll.Size = UDim2.new(1, -24, 1, shopMode and -101 or -137)
     local function row(content, color, height)
         local r = create("Frame", {Size = UDim2.new(1, -8, 0, height or 62), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, scroll)
         rounded(r, 8)
@@ -343,13 +349,14 @@ local function renderModal()
     else
         modalTitle.Text = "ROD SHOP · " .. (data.TestMode and "∞ coins · TESTER" or data.Coins .. " coins")
         for index, rod in ipairs(Config.Rods) do
-            local r = create("Frame", {Size = UDim2.new(1, -8, 0, 105), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, scroll)
+            local r = create("Frame", {Size = UDim2.new(1, -8, 0, touchMode and 192 or 105), BackgroundColor3 = C.Panel, BorderSizePixel = 0}, scroll)
             rounded(r, 8)
             ModelPreview.Create(r,"rod",rod,UDim2.fromOffset(83,96),UDim2.fromOffset(0,3))
-            text(r, rod.Name .. "\nControl: " .. math.floor(rod.Width * 100) .. "% · luck ×" .. rod.Luck .. "\nMax weight: " .. rod.MaxKg .. " kg\n" .. Config.RodLooks[rod.Id], UDim2.new(1, -209, 1, -12), UDim2.fromOffset(90, 6), 12)
+            text(r, rod.Name .. "\nControl: " .. math.floor(rod.Width * 100) .. "% · luck ×" .. rod.Luck .. "\nMax weight: " .. rod.MaxKg .. " kg\n" .. Config.RodLooks[rod.Id], UDim2.new(1, touchMode and -102 or -209, 0, touchMode and 126 or 93), UDim2.fromOffset(90, 6), 12)
             local owned = index <= data.Rod
             local caption = index == data.Rod and "EQUIPPED" or (owned and "OWNED" or (index == data.Rod + 1 and rod.Price .. "\nBUY" or "BUY PREVIOUS\nTIER FIRST"))
             local b = button(r, caption, UDim2.fromOffset(92, 62), UDim2.new(1, -102, 0.5, -31), owned and C.Panel or C.Gold)
+            if touchMode then b.Size=UDim2.new(1,-24,0,48); b.Position=UDim2.new(0,12,1,-56) end
             b.TextSize = 12; if owned then b.TextColor3 = C.Muted end
             if data.TestMode and index ~= data.Rod then
                 b.Text="TESTER\nEQUIP";b.BackgroundColor3=C.Gold;b.TextColor3=C.Bg
@@ -367,6 +374,9 @@ local function updateStats()
         Config.Rods[data.Rod].Name, memoryOnly and "SESSION ONLY" or "Progress saved")
     if data.TestMode then
         statsLabel.Text="∞ coins · ∞ XP · ALL LEVELS\n"..Config.Rods[data.Rod].Name.." · TESTER ASUL7664"
+    end
+    if touchMode then
+        statsLabel.Text = data.TestMode and "∞ coins · TESTER" or string.format("%d coins · LV %d", data.Coins, Config.Level(data.XP))
     end
     if modal.Visible then renderModal() end
 end
@@ -410,14 +420,14 @@ local function openModal(mode)
     if voyage then voyage:Close() end
     if quests then quests:Close() end
     if dialogue then dialogue:Close() end
-    shownMode = mode; modal.Visible = true; panel.Visible = false; renderModal()
+    shownMode = mode; modalNotice.Text = ""; modal.Visible = true; panel.Visible = false; renderModal()
 end
 local function closeModal() modal.Visible = false; panel.Visible = true end
 voyage = VoyageUI.new(gui,Config,Action,{
     CanOpen=function()return stageName=="Idle" and not catchReveal:IsVisible() and not (dodge and dodge:IsBusy())end,
     OnOpen=function()if quests then quests:Close()end;if dialogue then dialogue:Close()end;modal.Visible=false;panel.Visible=false end,
     OnClose=function()panel.Visible=not modal.Visible and not catchReveal:IsVisible() and not (quests and quests:IsOpen())end,
-    Quiet=function()return catchReveal:IsVisible() or (quests and quests:IsOpen()) or talking()end,
+    Quiet=function()return modal.Visible or catchReveal:IsVisible() or (quests and quests:IsOpen()) or talking()end,
     Notice=function()return toast.Visible end,
 })
 quests = QuestUI.new(gui, Config, function(periodKind, taskId)
@@ -434,6 +444,7 @@ end, {
     OnOpen = function() voyage:Close(); if dialogue then dialogue:Close()end; modal.Visible = false; panel.Visible = false end,
     OnClose = function() panel.Visible = not modal.Visible and not catchReveal:IsVisible() and not voyage:IsOpen() end,
     FindGiver = function(giver)
+        quests:Close()
         local locations={merchant="Mara is under the golden canopy in the cove. Island buyers also handle her quests.",
             rodsmith="Lev is under the turquoise canopy on the starting island.",
             captain="Captain Miron is at the cove shipyard to the south. Other dock captains also handle these quests."}
@@ -449,11 +460,54 @@ end,{
     OnClose=function()panel.Visible=not modal.Visible and not quests:IsOpen() and not voyage:IsOpen() and not catchReveal:IsVisible()end,
 })
 -- The map, bag and quest buttons share a separate row on narrow phone screens.
-local headerWidth
-local function layoutHeader(width)
-    if headerWidth == width then return end
-    headerWidth = width
+local headerWidth, headerHeight, lastTouch
+local function layoutHeader(width, height)
+    if headerWidth == width and headerHeight == height and lastTouch == touchMode then return end
+    headerWidth, headerHeight, lastTouch = width, height, touchMode
     local compact = width < 580
+    heading.Visible = not touchMode; timeLabel.Visible = not touchMode
+    actionButton.Visible = not touchMode; footer.Visible = not touchMode
+    help.Visible = not touchMode
+    voyage.MapButton.Parent = header
+    if touchMode then
+        local portrait = height > width
+        local short = not portrait and height < 300
+        local headerSize = portrait and 82 or 48
+        header.Size = UDim2.new(1,-16,0,headerSize); header.Position = UDim2.fromOffset(8,4)
+        statsLabel.Position=UDim2.fromOffset(10,2)
+        statsLabel.Size=portrait and UDim2.new(1,-20,0,26) or UDim2.new(1,-250,1,-4)
+        statsLabel.TextSize=12
+        bagButton.Text="COLLECTION"; bagButton.TextSize=11
+        voyage.MapButton.Text="MAP"
+        for index,b in ipairs({bagButton,quests.Button,voyage.MapButton}) do
+            b.Size=portrait and UDim2.new(1/3,-10,0,44) or UDim2.fromOffset(74,44)
+            b.Position=portrait and UDim2.new((index-1)/3,6,0,32) or UDim2.new(1,-242+(index-1)*80,0,2)
+        end
+        panel.AnchorPoint=Vector2.zero; panel.Position=UDim2.fromOffset(12,headerSize+12)
+        panel.Size=UDim2.fromOffset(portrait and width-24 or math.min(440,width-286),short and 60 or 86)
+        title.Position=UDim2.fromOffset(10,4); title.Size=UDim2.new(1,-20,0,short and 18 or 22); title.TextSize=13
+        title.TextWrapped=false; title.TextTruncate=Enum.TextTruncate.AtEnd
+        track.Position=UDim2.fromOffset(10,short and 24 or 30); track.Size=UDim2.new(1,-20,0,short and 24 or 28)
+        progressBg.Position=UDim2.fromOffset(10,short and 52 or 68); progressBg.Size=UDim2.new(1,-20,0,short and 4 or 8)
+        cancelButton.Visible=false
+        toast.Size=UDim2.new(0.90,0,0,52); toast.Position=UDim2.new(0.5,0,0,headerSize+12)
+        toastText.TextSize=12
+        modal.Position=UDim2.fromScale(0.5,0.5); modal.Size=UDim2.new(0.96,0,1,-16)
+        voyage.Nav.Position=UDim2.fromOffset(18,headerSize+10)
+        updateStats()
+        return
+    end
+    header.Position=UDim2.fromOffset(12,10)
+    statsLabel.Position=UDim2.fromOffset(14,35)
+    bagButton.Text="CATCH / BESTIARY"; bagButton.TextSize=12; voyage.MapButton.Text="M · MAP"
+    panel.AnchorPoint=Vector2.new(0.5,1); panel.Position=UDim2.new(0.5,0,1,-80); panel.Size=UDim2.new(0.93,0,0,222)
+    title.Position=UDim2.fromOffset(14,9); title.Size=UDim2.new(1,-28,0,27); title.TextSize=18
+    title.TextWrapped=true; title.TextTruncate=Enum.TextTruncate.None
+    help.Visible=true
+    track.Position=UDim2.fromOffset(14,82); track.Size=UDim2.new(1,-28,0,31)
+    progressBg.Position=UDim2.fromOffset(14,122); progressBg.Size=UDim2.new(1,-28,0,8)
+    modal.Position=UDim2.fromScale(0.5,0.46); modal.Size=UDim2.new(0.94,0,0.65,0)
+    toast.Size=UDim2.new(0.90,0,0,76); toastText.TextSize=14
     header.Size = UDim2.new(1, -24, 0, compact and 128 or 84)
     heading.Size = UDim2.new(1, compact and -138 or -256, 0, 28)
     statsLabel.Size = UDim2.new(1, compact and -28 or -256, 0, 43)
@@ -463,30 +517,33 @@ local function layoutHeader(width)
     quests.Button.Size = compact and UDim2.new(1/3, -16, 0, 34) or UDim2.fromOffset(106, 26)
     quests.Button.Position = compact and UDim2.new(1/3, 8, 0, 86) or UDim2.new(1, -232, 0, 52)
     voyage.MapButton.Size = compact and UDim2.new(1/3, -24, 0, 34) or UDim2.fromOffset(106, 40)
-    voyage.MapButton.Position = compact and UDim2.fromOffset(24, 96) or UDim2.new(1, -244, 0, 20)
+    voyage.MapButton.Position = compact and UDim2.fromOffset(12, 86) or UDim2.new(1, -256, 0, 10)
     toast.Position = UDim2.new(0.5, 0, 0, compact and 150 or 106)
     voyage.Nav.Position = UDim2.fromOffset(18, compact and 148 or 102)
+    updateStats(); updateStage()
 end
 bagButton.Activated:Connect(function() if modal.Visible then closeModal() else openModal("bag") end end)
 closeButton.Activated:Connect(closeModal)
 bagTab.Activated:Connect(function() shownMode = "bag"; renderModal() end)
 bookTab.Activated:Connect(function() shownMode = "book"; renderModal() end)
 cancelButton.Activated:Connect(function() if sessionId then Action:FireServer("Cancel", sessionId) end end)
-local function press(input)
+local function press(input, fromTouchButton)
     if dodge and dodge:IsBusy() then return end
     local character = player.Character
     local equippedTool = character and character:FindFirstChildOfClass("Tool")
     if equippedTool and equippedTool:GetAttribute("WeaponType") then return end
-    if not input or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+    if not input or not (input.UserInputType == Enum.UserInputType.MouseButton1
+        or (fromTouchButton and input.UserInputType == Enum.UserInputType.Touch)) then return end
     if stageName=="Landing" or landingPlaying() then return end
     if catchReveal:IsVisible() then
         if catchReveal:CanDismiss() then catchReveal:Hide(false) end
         return -- closing a portrait never begins another cast
     end
+    if modalController and modalController.Blocked then return end
     if talking() or modal.Visible or quests:IsOpen() or (voyage and (voyage:IsOpen() or voyage:IsDriving())) or activeInput or UIS:GetFocusedTextBox() then return end
+    if not data then notify("Your profile is still loading."); return end
     activeInput = input; holding = true
     if stageName == "Idle" then
-        if not data then notify("Your profile is still loading."); return end
         pendingRelease = false; stageName = "Request"; requestAt = os.clock(); updateStage()
         Action:FireServer("Begin")
     elseif stageName == "Waiting" then Action:FireServer("Shake", sessionId)
@@ -494,6 +551,7 @@ local function press(input)
     elseif stageName == "Reeling" then Action:FireServer("Input", sessionId, true) end
 end
 local function release(input, force)
+    if not activeInput and not holding then return end
     if not force and input ~= activeInput then return end
     activeInput = nil; holding = false
     if stageName == "Request" then pendingRelease = true
@@ -537,10 +595,30 @@ dodge = SideDodgeController.new(player, DodgeSettings, function(side, id)
     Action:FireServer("Dodge", side, id)
 end, function()
     return data ~= nil and stageName == "Idle" and not modal.Visible and not quests:IsOpen()
+        and not (modalController and modalController.Blocked)
         and not talking()
         and not landingPlaying() and not catchReveal:IsVisible()
         and not voyage:IsOpen() and not voyage:IsDriving() and not UIS:GetFocusedTextBox()
         and not (player.Character and player.Character:GetAttribute("CombatAttacking") == true)
+end)
+mobile = MobileControls.new(gui,C,{
+    Press=function(input) press(input,true) end,
+    Release=function(input) release(input,false) end,
+    Dodge=function(side) dodge:Request(side) end,
+    Cancel=function() if sessionId then release(nil,true); Action:FireServer("Cancel",sessionId) end end,
+    State=function()
+        local character=player.Character
+        local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+        return {Stage=stageName, Tool=character and character:FindFirstChildOfClass("Tool"),
+            Alive=humanoid~=nil and humanoid.Health>0,
+            Blocked=(modalController and modalController.Blocked) or landingPlaying(),
+            Driving=voyage:IsDriving(), DodgeReady=not dodge:IsBusy() and os.clock()>=dodge.NextAt}
+    end,
+})
+modalController = ModalController.new({modal,quests.Host,voyage.Host,dialogue.Host,catchReveal.Host,reveal},function(blocked)
+    header.Visible=not blocked
+    if blocked then mobile:Cancel(); release(nil,true); panel.Visible=false; toast.Visible=false; toastUntil=0 end
+    if player.Character then player.Character:SetAttribute("CombatUIBlocked",blocked or stageName~="Idle") end
 end)
 UIS.InputBegan:Connect(function(input, processed)
     if processed or UIS:GetFocusedTextBox() then return end
@@ -574,10 +652,12 @@ local waterJump = WaterJump.new(player, Config.WaterJump, function()
     return not dodge:IsBusy() and stageName == "Idle" and not modal.Visible and not quests:IsOpen() and not UIS:GetFocusedTextBox()
 end)
 gui.Destroying:Connect(function()
+    mobile:Destroy(); modalController:Destroy()
     dodge:Destroy();quests:Destroy();waterJump:Destroy();thumbnails:Destroy();castEffects:Destroy();landingEffects:Destroy()
     if player.Character then player.Character:SetAttribute("CombatUIBlocked",false) end
 end)
 player.CharacterRemoving:Connect(function()
+    mobile:Cancel(); voyage:Close()
     if dialogue then dialogue:Close(false) end
     if studioPreview then pcall(studioPreview.Stop,studioPreview) end
     landingEffects:Clear();pendingCaught=nil;landingEndsAt=0
@@ -596,7 +676,7 @@ Update.OnClientEvent:Connect(function(kind, payload)
     elseif kind == "Profile" then data = payload.Data; memoryOnly = payload.MemoryOnly; updateStats()
     elseif kind == "Notice" then notify(payload.Text)
     elseif kind == "Rejected" then
-        stageName = "Idle"; sessionId = nil; pendingRelease = false; updateStage(); notify(payload.Text, C.Gold)
+        activeInput=nil; holding=false; stageName = "Idle"; sessionId = nil; pendingRelease = false; updateStage(); notify(payload.Text, C.Gold)
     elseif kind == "Shop" then openModal("shop")
     elseif kind == "WeaponShop" then
         weaponShopFamily = type(payload) == "table" and payload.Family == "Musket" and "Musket" or "Saber"
@@ -615,7 +695,7 @@ Update.OnClientEvent:Connect(function(kind, payload)
         elseif stageName == "Landing" then
             holding=false;activeInput=nil;catchReveal:Hide(true)
             landingEndsAt=payload.Started+payload.Duration
-        elseif stageName == "Idle" then pendingRelease = false; holding = false end
+        elseif stageName == "Idle" then pendingRelease = false; holding = false; activeInput=nil end
         updateStage()
     elseif kind == "Reel" then
         if stageName == "Reeling" and payload.Id == sessionId then latest = payload end
@@ -631,13 +711,21 @@ Update.OnClientEvent:Connect(function(kind, payload)
     end
 end)
 RunService.RenderStepped:Connect(function(dt)
+    modalController:Step()
+    touchMode=MobileControls.IsTouch()
+    local safeSize=gui.AbsoluteSize
+    layoutHeader(safeSize.X,safeSize.Y)
+    mobile:Step(safeSize)
     if pendingCaught and not landingPlaying()then
         local p=pendingCaught;pendingCaught=nil;showCatchReveal(p.Record,p)
     end
-    panel.Visible=stageName~="Landing" and not talking() and not landingPlaying() and not modal.Visible and not quests:IsOpen() and not catchReveal:IsVisible() and not voyage:IsOpen() and not voyage:IsDriving()
+    panel.Visible=stageName~="Landing" and not modalController.Blocked and not landingPlaying() and not voyage:IsDriving()
+        and (not touchMode or stageName~="Idle")
+    header.Visible=not modalController.Blocked and not landingPlaying()
+    cancelButton.Visible=not touchMode and stageName~="Idle" and stageName~="Request" and stageName~="Landing"
     local character = player.Character
     if character then
-        local combatBlocked = stageName ~= "Idle" or modal.Visible or quests:IsOpen()
+        local combatBlocked = stageName ~= "Idle" or modalController.Blocked or modal.Visible or quests:IsOpen()
             or talking()
             or landingPlaying() or catchReveal:IsVisible() or voyage:IsOpen() or voyage:IsDriving()
         if character:GetAttribute("CombatUIBlocked") ~= combatBlocked then
@@ -649,15 +737,17 @@ RunService.RenderStepped:Connect(function(dt)
     quests.Button.Visible = stageName ~= "Landing" and not catchReveal:IsVisible()
     quests:Step()
     dialogue:Step()
-    if toast.Visible and os.clock() > toastUntil then toast.Visible = false end
+    toast.Visible=os.clock()<toastUntil and not modalController.Blocked and not landingPlaying()
+        and (not touchMode or (stageName=="Idle" and not voyage:IsDriving()))
+    modalNotice.Text=modal.Visible and os.clock()<toastUntil and toastText.Text or ""
     local camera = workspace.CurrentCamera
-    if camera then panelScale.Scale = camera.ViewportSize.Y < 500 and 0.78 or 1; layoutHeader(camera.ViewportSize.X) end
+    if camera then panelScale.Scale = not touchMode and camera.ViewportSize.Y < 500 and 0.78 or 1 end
     if reveal.Visible and os.clock() > revealUntil then revealUntil = math.huge; hideReveal(false) end
     thumbnails:Update()
     local hour = Lighting.ClockTime
     timeLabel.Text = string.format("%02d:%02d · %s", math.floor(hour), math.floor(hour % 1 * 60), (hour >= 18 or hour < 6) and "NIGHT" or "DAY")
     if stageName == "Request" and os.clock() - requestAt > 5 then
-        stageName = "Idle"; pendingRelease = false; updateStage(); notify("The server did not respond. Please try again.")
+        activeInput=nil; holding=false; stageName = "Idle"; pendingRelease = false; updateStage(); notify("The server did not respond. Please try again.")
     elseif stageName == "Charging" then
         local power = math.clamp((workspace:GetServerTimeNow() - chargeStarted) / Config.ChargeSeconds, 0, 1)
         charge.Size = UDim2.fromScale(power, 1); trackText.Text = "CAST POWER · " .. math.floor(power * 100) .. "%"
@@ -681,4 +771,5 @@ Action:FireServer("Ready")
 task.spawn(function()
     while not data and gui.Parent do task.wait(2); Action:FireServer("Ready") end
 end)
-notify("Welcome! Fish at the north pier. Find the shipyard to the south. M — map.", C.Gold, 8)
+notify(touchMode and "Welcome! Fish at the north pier. Hold CAST and release. MAP shows the islands."
+    or "Welcome! Fish at the north pier. Find the shipyard to the south. M — map.", C.Gold, 8)

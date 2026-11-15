@@ -66,7 +66,7 @@ function Reveal.new(gui, config, callbacks)
     self.Info=label(card,"CatchInfo",378,13,27,WHITE,false)
     self.Badge=label(card,"CatchBadge",405,11,20,WHITE,true)
     self.Hint=label(card,"CloseHint",428,10,14,Color3.fromRGB(173,191,197),false)
-    self.Hint.Text="LMB — close"
+    self.Hint.Text=game:GetService("UserInputService").TouchEnabled and "Tap to close" or "LMB — close"
     local dismiss=make("TextButton",{Name="DismissPortrait",Size=UDim2.fromScale(1,1),
         BackgroundTransparency=1,Text="",AutoButtonColor=false,ZIndex=6},card)
     dismiss.Activated:Connect(function() if self:CanDismiss() then self:Hide(false) end end)
@@ -74,7 +74,7 @@ function Reveal.new(gui, config, callbacks)
         if not self.Visible or self.Dead then return end
         local camera=workspace.CurrentCamera
         if camera then
-            local v=camera.ViewportSize
+            local v=gui.AbsoluteSize
             self.FitScale.Scale=math.min(1,math.max(0.2,(v.X-24)/440),math.max(0.2,(v.Y-36)/445))
         end
         local now=os.clock()

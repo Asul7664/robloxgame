@@ -239,6 +239,7 @@ function Environment.new()
     local playerScripts = self:Node("PlayerScripts")
     self.ClientScript = self:Node("LocalScript", "CombatClient", playerScripts)
     self:Node("ModuleScript", "WeaponCamera", playerScripts)
+    self:Node("ModuleScript", "ClientActions", playerScripts)
     self:Node("ModuleScript", "DodgeAnimator", playerScripts)
     local tweenService = {}
     function tweenService:Create(target, info, goals)
@@ -289,7 +290,7 @@ function Environment.new()
         require = function(module)
             if not self.Modules[module.Name] then
                 local paths = {Config = "src/combat/Config.luau", Damage = "src/combat/Damage.luau", WeaponAnimator = "src/combat/WeaponAnimator.luau",
-                    WeaponCamera = "src/client/WeaponCamera.luau", DodgeAnimator = "src/client/DodgeAnimator.luau",
+                    WeaponCamera = "src/client/WeaponCamera.luau", ClientActions = "src/client/ClientActions.luau", DodgeAnimator = "src/client/DodgeAnimator.luau",
                     WeaponCatalog='src/shared/WeaponCatalog.luau'}
                 self.Modules[module.Name] = self:Execute(assert(paths[module.Name], module.Name))
             end

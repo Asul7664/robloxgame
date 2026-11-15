@@ -72,6 +72,7 @@ local enum = {
     MouseBehavior = {LockCenter = "LockCenter"},
     CameraType = {Scriptable = "Scriptable"},
     HumanoidStateType = {Swimming = "Swimming", PlatformStanding = "PlatformStanding"},
+    PreferredInput = {Touch = "Touch", KeyboardAndMouse = "KeyboardAndMouse"},
 }
 local cameraClass = luau.load(fs.readFile("src/client/WeaponCamera.luau"), {
     environment = {game = {GetService = function(_, name) return services[name] end},
@@ -236,7 +237,15 @@ check(not control:IsAiming() and oldh.Died:Count() == 0, "Respawn clears old too
 check(oldh.CameraOffset == baseOffset and h.CameraOffset == baseOffset, "Respawn carries no offset from the old character")
 tool = node("Tool", "Musket", c); tool.Attrs.WeaponType = "Musket"; control:SetTool(tool)
 input.MouseEnabled = false; run:Step(1 / 60)
-check(not control:IsAiming(), "Touch-only clients keep normal camera controls")
+check(not control:IsAiming(), "No available pointing input suspends aiming")
+input.TouchEnabled=true; input.PreferredInput="Touch"; run:Step(1/60)
+check(control:IsAiming() and input.MouseBehavior=="Default" and input.MouseIconEnabled,
+    "Touch gun keeps reticle/facing while standard camera retains swipe input")
+input.MouseEnabled=true;run:Step(1/60)
+check(input.MouseBehavior=="Default","Hybrid device using touch never locks the pointer")
+input.PreferredInput="KeyboardAndMouse";run:Step(1/60)
+check(input.MouseBehavior=="LockCenter","Hybrid device can return to desktop aiming")
+input.TouchEnabled=false
 input.MouseEnabled = true; uiAllows = false; run:Step(1 / 60)
 check(not control:IsAiming(), "Game modal predicate prevents aiming")
 uiAllows = true; run:Step(1 / 60)

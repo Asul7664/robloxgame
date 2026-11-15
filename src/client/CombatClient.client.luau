@@ -10,6 +10,7 @@ local animator = require(combat:WaitForChild("WeaponAnimator"))
 local config = require(combat:WaitForChild("Config"))
 local Catalog = require(ReplicatedStorage:WaitForChild("QuietCove"):WaitForChild("WeaponCatalog"))
 local WeaponCamera = require(script.Parent:WaitForChild("WeaponCamera"))
+local ClientActions = require(script.Parent:WaitForChild("ClientActions"))
 local swingRemote = combat:WaitForChild("Swing")
 local shotRemote = combat:WaitForChild("Shot")
 local confirmRemote = combat:WaitForChild("ConfirmHit")
@@ -19,6 +20,7 @@ local lastSwing = 0
 local busy = false
 local ammo = 1
 local reloading = false
+local reloadUntil = 0
 local pendingHit
 local equipped
 local boundCharacter
@@ -131,6 +133,15 @@ for _, offset in ipairs({Vector2.new(-14, 0), Vector2.new(14, 0), Vector2.new(0,
 end
 local function syncReticle()
 	aimGui.Enabled = weaponCamera:IsAiming() and not WeaponCamera.IsUIBlocked(player)
+	if healthGui then
+		healthGui.Enabled = not WeaponCamera.IsUIBlocked(player)
+		local bar = healthGui:FindFirstChild("Health")
+		local touch = UIS.TouchEnabled and UIS.PreferredInput == Enum.PreferredInput.Touch
+		if bar then
+			bar.Size = touch and UDim2.new(0.34,0,0,16) or UDim2.fromOffset(420,28)
+			bar.Position = UDim2.new(0.5,0,1,touch and -82 or -36)
+		end
+	end
 end
 table.insert(lifetimeConnections, RunService.RenderStepped:Connect(syncReticle))
 
@@ -303,10 +314,11 @@ local function musket()
 	local life = characterSerial
 	ammo -= 1
 	reloading = true
+	reloadUntil = os.clock() + weapon.Reload
 	local root = c:FindFirstChild("HumanoidRootPart")
 	local camera = workspace.CurrentCamera
 	if not root or not camera then
-		ammo += 1; reloading = false; cancelAction(); return
+		ammo += 1; reloading = false; reloadUntil = 0; cancelAction(); return
 	end
 	local muzzle = t:FindFirstChild("Muzzle", true)
 	local origin = muzzle and muzzle.WorldPosition or (root.Position + Vector3.new(0, 1.4, 0))
@@ -355,21 +367,29 @@ local function musket()
 		-- Switching weapons does not bypass reloading; respawn invalidates it.
 		if characterSerial == life and character() == c then
 			ammo = config.Musket.Magazine
-			reloading = false
+			reloading = false; reloadUntil = 0
 		end
 	end)
 end
 
-table.insert(lifetimeConnections, UIS.InputBegan:Connect(function(input, processed)
-	if processed or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
-		return
-	end
+local function attack()
 	local k = kind()
 	if k == "Saber" then
 		saber()
 	elseif k == "Musket" then
 		musket()
 	end
+end
+local combatActions = {
+	Press = attack,
+	State = function()
+		return {Kind=kind(), Busy=busy, Combo=combo, Reload=math.max(0,reloadUntil-os.clock())}
+	end,
+}
+ClientActions.Combat = combatActions
+table.insert(lifetimeConnections, UIS.InputBegan:Connect(function(input, processed)
+	if processed or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+	attack()
 end))
 
 table.insert(lifetimeConnections, confirmRemote.OnClientEvent:Connect(function(didHit)
@@ -386,12 +406,16 @@ local function mountHealth(char)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HealthBar"
 	gui.ResetOnSpawn = true
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = player:WaitForChild("PlayerGui")
 	healthGui = gui
 	local root = Instance.new("Frame")
+	root.Name = "Health"
 	root.AnchorPoint = Vector2.new(0.5, 1)
 	root.Position = UDim2.new(0.5, 0, 1, -36)
-	root.Size = UDim2.fromOffset(420, 28)
+	root.Size = UDim2.new(0.4, 0, 0, 20)
+	local limit = Instance.new("UISizeConstraint", root)
+	limit.MaxSize = Vector2.new(420, 28)
 	root.BackgroundColor3 = Color3.fromRGB(18, 16, 14)
 	root.BorderSizePixel = 0
 	root.Parent = gui
@@ -448,7 +472,7 @@ end
 local function bindCharacter(c)
 	unbindCharacter()
 	boundCharacter = c
-	combo = 0; lastSwing = 0; ammo = config.Musket.Magazine; reloading = false
+	combo = 0; lastSwing = 0; ammo = config.Musket.Magazine; reloading = false; reloadUntil = 0
 	c:SetAttribute("CombatAttacking", false)
 	local function updateTool()
 		setEquipped(c:FindFirstChildOfClass("Tool"))
@@ -475,6 +499,7 @@ table.insert(lifetimeConnections, player.CharacterRemoving:Connect(function(c)
 	if boundCharacter == c then unbindCharacter() end
 end))
 script.Destroying:Connect(function()
+	if ClientActions.Combat == combatActions then ClientActions.Combat = nil end
 	unbindCharacter(); weaponCamera:Destroy()
 	aimGui:Destroy()
 	for _, connection in ipairs(lifetimeConnections) do connection:Disconnect() end

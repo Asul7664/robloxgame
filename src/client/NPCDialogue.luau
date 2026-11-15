@@ -108,7 +108,7 @@ function Dialogue.new(gui,send,callbacks)
     self.Name.Font=Enum.Font.GothamBold;self.Name.TextWrapped=false;self.Name.TextTruncate=Enum.TextTruncate.AtEnd
     self.Role=text(self.Host,"SpeakerRole","",UDim2.new(1,-126,0,22),UDim2.fromOffset(70,39),12,C.Aqua)
     local close=make("TextButton",{Name="Close",Text="×",Font=Enum.Font.GothamBold,TextSize=25,
-        Size=UDim2.fromOffset(36,36),Position=UDim2.new(1,-50,0,15),BackgroundColor3=C.Panel,
+        Size=UDim2.fromOffset(44,44),Position=UDim2.new(1,-52,0,11),BackgroundColor3=C.Panel,
         TextColor3=C.Ink,BorderSizePixel=0,Selectable=true,ZIndex=46},self.Host)
     rounded(close,10);close.Activated:Connect(function()self:Close()end)
     self.Scroller=make("ScrollingFrame",{Name="ConversationContent",Position=UDim2.fromOffset(16,76),

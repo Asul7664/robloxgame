@@ -134,7 +134,8 @@ for _,entry in ipairs(expectedNPCs)do
         check(not p:IsA('BasePart')or p==body,path..': old direct block body pieces must not remain')
     end
     local text=body.Label:FindFirstChildOfClass('TextLabel')
-    check(text and text.Text==spec.Name..'\n'..spec.Job and text.AutoLocalize,path..': English display label with automatic localization')
+    -- Windows checkouts with core.autocrlf add CRLF inside serialized XML text.
+    check(text and text.Text:gsub('\r\n','\n')==spec.Name..'\n'..spec.Job and text.AutoLocalize,path..': English display label with automatic localization')
     check(body.Label.Size.X.Offset>0 and body.Label.Size.Y.Offset>0,path..': edit-mode label has a visible size')
     local prompt=body:FindFirstChild(entry.Role..'Prompt')
     check(prompt and prompt.ActionText=='Talk'and prompt.ObjectText==spec.Name and prompt.KeyboardKeyCode==R.Enum.KeyCode.E,path..': correct English E interaction before Play')
@@ -176,7 +177,7 @@ for _,entry in ipairs(expectedSigns)do
     check(mapped['$properties'].Anchored==true and mapped['$properties'].CFrame~=nil and mapped['$properties'].Size~=nil,path..': source explicitly defines canonical CFrame/physics instead of Rojo defaults or derived Position')
     local gui=p:FindFirstChild('Label')
     local text=gui and gui:FindFirstChildOfClass('TextLabel')
-    check(text and text.Text==entry.Text and text.AutoLocalize,path..': current English marker text survives actual Rojo build')
+    check(text and text.Text:gsub('\r\n','\n')==entry.Text and text.AutoLocalize,path..': current English marker text survives actual Rojo build')
     check(text.TextWrapped and text.BackgroundTransparency==1 and text.TextSize==19,path..': readable text rather than default GUI styling')
     check(gui.Size.X.Offset==entry.Width and gui.Size.Y.Offset==64 and math.abs(gui.StudsOffset.Y-entry.Height)<.001,path..': label dimensions and height')
     local travel=p:FindFirstChild('Travel')

@@ -98,7 +98,7 @@ local function family(kind)
 end
 openShop({Family='Saber'});family('Saber')
 check(not env.bagTab.Visible and not env.bookTab.Visible,'shop hides collection tabs')
-check(scroll.Position.Y.Offset==55 and scroll.Size.Y.Offset==-65,'shop preserves the existing scrolling layout')
+check(scroll.Position.Y.Offset==55 and scroll.Size.Y.Offset==-101,'shop reserves a separate footer for server notices')
 check(buy('PracticeSaber').Active and buy('PracticeSaber').Text=='FREE\nEQUIP','free starter is available without legacy ownership fields')
 check(not buy('Saber').Active and buy('Saber').Text=='REQUIRES\nLV 2','coins cannot bypass required level')
 buy('Saber').Activated:Fire();check(#calls==0,'level-locked purchase sends no request')

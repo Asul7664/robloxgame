@@ -22,7 +22,7 @@ function WeaponCamera.IsUIBlocked(player)
     local gui = player:FindFirstChildOfClass("PlayerGui")
     local quiet = gui and gui:FindFirstChild("QuietCoveUI")
     if quiet and quiet.Enabled ~= false then
-        for _, name in ipairs({"InventoryAndShop", "QuestWindow", "VoyageWindow", "CatchReveal", "NPCConversation"}) do
+        for _, name in ipairs({"InventoryAndShop", "QuestWindow", "VoyageWindow", "CatchReveal", "CatchPortraitReveal", "NPCConversation"}) do
             local window = quiet:FindFirstChild(name)
             if window and window.Visible then return true end
         end
@@ -149,7 +149,7 @@ function WeaponCamera:_allowed()
     local character = self.Player.Character
     local tool = self.Tool
     local camera = workspace.CurrentCamera
-    if not UserInputService.MouseEnabled or not character or character ~= self.Character
+    if not (UserInputService.MouseEnabled or UserInputService.TouchEnabled) or not character or character ~= self.Character
         or not tool or tool.Parent ~= character or tool:GetAttribute("WeaponType") ~= "Musket"
         or not camera or camera.CameraType == Enum.CameraType.Scriptable
         or WeaponCamera.IsUIBlocked(self.Player)
@@ -196,8 +196,13 @@ function WeaponCamera:_prepare(dt)
         }
         self.Active = state
     end
-    UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-    UserInputService.MouseIconEnabled = false
+    if UserInputService.MouseEnabled and not (UserInputService.TouchEnabled and UserInputService.PreferredInput == Enum.PreferredInput.Touch) then
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        UserInputService.MouseIconEnabled = false
+    else
+        UserInputService.MouseBehavior = state.MouseBehavior
+        UserInputService.MouseIconEnabled = state.MouseIconEnabled
+    end
     humanoid.AutoRotate = false
     self:_stepShoulder(dt, camera)
 end
@@ -207,8 +212,10 @@ function WeaponCamera:_face(dt)
     if self.Destroyed or not state then return end
     local humanoid, root, camera = self:_allowed()
     if humanoid ~= state.Humanoid or root ~= state.Root then self:_release(); return end
-    UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-    UserInputService.MouseIconEnabled = false
+    if UserInputService.MouseEnabled and not (UserInputService.TouchEnabled and UserInputService.PreferredInput == Enum.PreferredInput.Touch) then
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        UserInputService.MouseIconEnabled = false
+    end
     -- Sidestep must retain its original facing; camera orbit can continue.
     if dodging(state.Character) then return end
     humanoid.AutoRotate = false

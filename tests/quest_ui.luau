@@ -99,8 +99,10 @@ local client = fs.readFile('src/client/QuietCoveClient.client.luau')
 luau.compile(client)
 local first = assert(client:find('local headerWidth', 1, true))
 local last = assert(client:find('bagButton.Activated:Connect', first, true))
-local props = {header = {}, heading = {}, statsLabel = {}, timeLabel = {}, bagButton = {}, quests = {Button = {}}, voyage = {MapButton = {}, Nav = {}}, toast = {}}
-local env = table.clone(props); env.UDim2 = R.UDim2
+local props = {header = {}, heading = {}, statsLabel = {}, timeLabel = {}, bagButton = {}, quests = {Button = {}}, voyage = {MapButton = {}, Nav = {}}, toast = {},
+    actionButton={},footer={},help={},panel={},title={},track={},progressBg={},modal={},toastText={},cancelButton={}}
+local env = table.clone(props); env.UDim2 = R.UDim2; env.Vector2=R.Vector2; env.Enum=R.Enum
+env.updateStats=function()end;env.updateStage=function()end
 local layout = luau.load(client:sub(first, last - 1) .. '\nreturn layoutHeader', {environment = env})()
 local function rect(obj, pw, ph, px, py)
     return {x=px+obj.Position.X.Scale*pw+obj.Position.X.Offset, y=py+obj.Position.Y.Scale*ph+obj.Position.Y.Offset,
@@ -108,9 +110,9 @@ local function rect(obj, pw, ph, px, py)
 end
 local function overlaps(a,b) return a.x < b.x+b.w and b.x < a.x+a.w and a.y < b.y+b.h and b.y < a.y+a.h end
 for _, width in ipairs({320,375,568,580,1280,1920}) do
-    layout(width)
+    layout(width,720)
     local hw, hh = width - 24, props.header.Size.Y.Offset
-    local map = rect(props.voyage.MapButton,width,720,0,0)
+    local map = rect(props.voyage.MapButton,hw,hh,12,10)
     local quest = rect(props.quests.Button,hw,hh,12,10)
     local bag = rect(props.bagButton,hw,hh,12,10)
     for _, r in ipairs({map,quest,bag}) do

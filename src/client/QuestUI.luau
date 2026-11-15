@@ -143,13 +143,13 @@ function QuestUI:_render()
         local ready=quest.Accepted~=false and not quest.Claimed and progress>=target
         local caption=quest.Claimed and "REWARD CLAIMED" or (expired and "NEW QUESTS AT NPC" or
             (quest.Accepted==false and "ACCEPT FROM "..at or (ready and "TURN IN TO "..at or "IN PROGRESS")))
-        local ownerLabel=label(row,"Quest giver: "..owner,UDim2.new(1,-24,0,22),UDim2.fromOffset(12,110),12,C.Muted)
+        local ownerLabel=label(row,"Quest giver: "..owner,UDim2.new(1,self.Callbacks.FindGiver and -140 or -24,0,22),UDim2.fromOffset(12,110),12,C.Muted)
         ownerLabel.Name="Giver"
         local status=label(row,caption,UDim2.new(1,self.Callbacks.FindGiver and -140 or -24,0,26),
             UDim2.fromOffset(12,134),12,ready and C.Gold or C.Aqua)
         status.Name="QuestStatus";status.Font=Enum.Font.GothamBold
         if self.Callbacks.FindGiver and not quest.Claimed then
-            local find=button(row,"FIND NPC",UDim2.fromOffset(108,28),UDim2.new(1,-120,0,131),C.Bg)
+            local find=button(row,"FIND NPC",UDim2.fromOffset(108,44),UDim2.new(1,-120,0,118),C.Bg)
             find.Name="FindGiver";find.TextColor3=C.Aqua
             find.Activated:Connect(function()self.Callbacks.FindGiver(giver)end)
         end
@@ -200,7 +200,7 @@ function QuestUI.new(gui, config, _legacyClaimCallback, callbacks)
     make("UISizeConstraint", {MaxSize = Vector2.new(560, 620)}, self.Host)
     local title = label(self.Host, "QUESTS", UDim2.new(1, -76, 0, 34), UDim2.fromOffset(16, 8), 21)
     title.Font = Enum.Font.GothamBold
-    button(self.Host, "×", UDim2.fromOffset(36, 32), UDim2.new(1, -48, 0, 11), C.Gold).Activated:Connect(function() self:Close() end)
+    button(self.Host, "×", UDim2.fromOffset(44, 44), UDim2.new(1, -52, 0, 4), C.Gold).Activated:Connect(function() self:Close() end)
     self.Tabs = {}
     for index, entry in ipairs({{"Daily", "DAILY"}, {"Weekly", "WEEKLY"}}) do
         local name = entry[1]
