@@ -350,6 +350,9 @@ check(theme.Effects.QCColor.Properties.Saturation<=.10,"Postprocessing oversatur
 for key,value in pairs(theme.Lighting)do check(lighting[key]==value,"Lighting preset differs: "..key)end
 check(lighting.LightingStyle==roblox.Enum.LightingStyle.Soft,"Stylized soft lighting was not selected")
 check(lighting.PrioritizeLightingQuality==true,"Lighting quality preference is missing")
+local water=theme.Water.WaterColor
+check(water==theme.Palette.Water and water.G>=.7 and water.B>water.G
+    and water.B-water.G<.15 and water.G-water.R>.55,"Ocean lost its bright turquoise tint")
 for key,value in pairs(theme.Water)do check(workspace.Terrain[key]==value,"Water preset differs: "..key)end
 check(oldAtmosphere.Parent==lighting.QCPreviousAtmosphere and oldAtmosphere.Density==.5,"Previous atmosphere was lost instead of retained")
 check(lighting.ColorGrading==legacyGrading and legacyGrading.Enabled==true

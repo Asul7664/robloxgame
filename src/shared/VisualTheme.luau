@@ -3,7 +3,7 @@
 local rgb = Color3.fromRGB
 local P = {
     Grass = rgb(90, 148, 83), Leaves = rgb(60, 145, 112), LeafLight = rgb(152, 207, 117),
-    Water = rgb(56, 157, 191), Shallows = rgb(106, 209, 213), Sand = rgb(224, 207, 164),
+    Water = rgb(12, 193, 209), Shallows = rgb(106, 209, 213), Sand = rgb(224, 207, 164),
     Path = rgb(174, 157, 118),
     Wood = rgb(164, 116, 80), WoodDark = rgb(109, 77, 57), WoodLight = rgb(210, 166, 115),
     Gold = rgb(255, 207, 112), Purple = rgb(178, 150, 226), Coral = rgb(241, 144, 160),
@@ -40,8 +40,8 @@ return {
         QCAtmosphere = {Class="Atmosphere", Properties={Density=0.13, Offset=0.1, Haze=0.3,
             Glare=0, Color=rgb(190,222,255), Decay=rgb(128,162,205)}},
     },
-    Water = {WaterColor=P.Water, WaterTransparency=0.42, WaterReflectance=0.22,
-        WaterWaveSize=0.15, WaterWaveSpeed=7},
+    Water = {WaterColor=P.Water, WaterTransparency=0.48, WaterReflectance=0.18,
+        WaterWaveSize=0.18, WaterWaveSpeed=9},
     UI = {Bg=rgb(26, 46, 66), Panel=rgb(40, 70, 89), Ink=rgb(255, 249, 232),
         Muted=rgb(187, 213, 232), Aqua=P.Shallows, Gold=P.Gold, Red=P.Coral},
 }
