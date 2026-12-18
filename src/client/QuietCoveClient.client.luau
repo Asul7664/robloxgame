@@ -741,6 +741,8 @@ RunService.RenderStepped:Connect(function(dt)
     dialogue:Step()
     toast.Visible=os.clock()<toastUntil and not modalController.Blocked and not landingPlaying()
         and (not touchMode or (stageName=="Idle" and not voyage:IsDriving()))
+    quests.Pass.Button.Visible = stageName=="Idle" and not voyage:IsDriving()
+        and not (toast.Visible and (touchMode or quests.Pass.HeaderPos.X<154))
     modalNotice.Text=modal.Visible and os.clock()<toastUntil and toastText.Text or ""
     local camera = workspace.CurrentCamera
     if camera then panelScale.Scale = not touchMode and camera.ViewportSize.Y < 500 and 0.78 or 1 end

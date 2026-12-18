@@ -54,14 +54,25 @@ end
 function QuestUI:Close()
     local wasOpen = self.Host.Visible
     self.Host.Visible = false
+    self.ShowPass = false
+    self.Pass:Close()
     if wasOpen and self.Callbacks.OnClose then self.Callbacks.OnClose() end
 end
-function QuestUI:Toggle()
+function QuestUI:Toggle(showPass)
     if self:IsOpen() then self:Close(); return end
     if self.Callbacks.CanOpen and not self.Callbacks.CanOpen() then return end
     if self.Callbacks.OnOpen then self.Callbacks.OnOpen() end
+    self.ShowPass = showPass == true
+    self.Journal.Visible = not self.ShowPass
+    self.Pass:Layout()
     self.Host.Visible = true
-    self:_render()
+    if self.ShowPass then
+        self.Pass.First = nil
+        self.Pass.Jobs = false
+        self.Pass:Draw()
+    else
+        self:_render()
+    end
 end
 function QuestUI:_serverNow()
     return self.ServerAt + (os.clock() - self.ReceivedAt)
@@ -81,27 +92,15 @@ function QuestUI:_badge()
     for _,coins in pairs(self.Data and self.Data.PendingRewards or {}) do
         if type(coins)=="number" and coins>0 then ready+=1 end
     end
-    local pass = self.Data and self.Data.Pass
-    if pass and (pass.Free.Available > 0 or (pass.PaidStatus == "Active" and pass.Premium.Available > 0)) then
-        ready += 1
-    end
     self.Button.Text = ready > 0 and ("QUESTS · " .. ready) or "QUESTS"
     self.Button.BackgroundColor3 = ready > 0 and C.Gold or C.Panel
     self.Button.TextColor3 = ready > 0 and C.Bg or C.Aqua
 end
 function QuestUI:_clock(period)
-    local now = self:_serverNow()
-    if self.Period == "Pass" then
-        local minutes = math.max(0, math.ceil((period.EndsAt-now)/60))
-        self.Countdown.Text = string.format("Season %s  ·  %dd %dh %dm left\nDaily reset at 00:00 UTC",
-            period.Key, math.floor(minutes/1440), math.floor(minutes/60)%24, minutes%60)
-    else
-        self.Countdown.Text = resetText(self.Period, period.ResetAt-now)
-    end
+    self.Countdown.Text = resetText(self.Period, period.ResetAt-self:_serverNow())
 end
 function QuestUI:_render()
-    self.Footer.Text = self.Period == "Pass" and "Daily XP is automatic. Claim each track before reset."
-        or "Accept quests from an NPC, then return to collect your rewards. Track your progress here."
+    self.Footer.Text = "Accept quests from an NPC, then return to collect your rewards. Track your progress here."
     local scrollPosition = self.List.CanvasPosition
     for _, child in ipairs(self.List:GetChildren()) do
         if not child:IsA("UIListLayout") then child:Destroy() end
@@ -117,11 +116,6 @@ function QuestUI:_render()
         return
     end
     self:_clock(period)
-    if self.Period == "Pass" then
-        SeasonPanel.Render(self, period, {Colors=C, Label=label, Button=button, Make=make, Corner=corner})
-        self.List.CanvasPosition = scrollPosition
-        return
-    end
     local names={merchant="Mara",rodsmith="Lev",captain="Captain Miron"}
     local outstanding={}
     for _,giver in ipairs({"merchant","rodsmith","captain"}) do
@@ -184,15 +178,18 @@ function QuestUI:Update(payload)
     self.ServerAt = payload.ServerNow or workspace:GetServerTimeNow()
     self.ReceivedAt = os.clock()
     self:_badge()
-    if self:IsOpen() then self:_render() end
+    self.Pass:Update(payload.Pass)
+    if self:IsOpen() and not self.ShowPass then self:_render() end
 end
 function QuestUI:Step()
+    self.Pass:Layout()
     local now = os.clock()
     if now < self.NextTick then return end
     self.NextTick = now + 1
     local dirty = false
     self:_badge()
-    if not self:IsOpen() then return end
+    self.Pass:Tick()
+    if not self:IsOpen() or self.ShowPass then return end
     local period = self.Data and self.Data[self.Period]
     if period then
         self:_clock(period)
@@ -203,6 +200,7 @@ function QuestUI:Step()
 end
 function QuestUI:Destroy()
     self:Close()
+    self.Pass.Button:Destroy()
     self.Button:Destroy()
     self.Host:Destroy()
 end
@@ -215,19 +213,24 @@ function QuestUI.new(gui, config, _legacyClaimCallback, callbacks)
     self.Button.Name = "QuestButton"
     self.Button.TextColor3 = C.Aqua
     self.Button.ZIndex = 13
-    self.Host = make("Frame", {Name = "QuestWindow", AnchorPoint = Vector2.new(0.5, 0.5),
+    -- Keep one modal root so the camera, backpack and combat controls share their lifecycle.
+    self.Host = make("Frame", {Name="QuestWindow", Size=UDim2.fromScale(1,1), Active=true,
+        BackgroundColor3=Color3.fromRGB(5,14,39), BackgroundTransparency=.38, BorderSizePixel=0,
+        Visible=false, ZIndex=26}, gui)
+    self.Pass = SeasonPanel.new(gui, header or gui, self)
+    self.Journal = make("Frame", {Name = "Journal", AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.94, 0.84),
-        BackgroundColor3 = C.Bg, BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 26}, gui)
-    corner(self.Host, 14)
-    make("UISizeConstraint", {MaxSize = Vector2.new(560, 620)}, self.Host)
-    local title = label(self.Host, "QUESTS", UDim2.new(1, -76, 0, 34), UDim2.fromOffset(16, 8), 21)
+        BackgroundColor3 = C.Bg, BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 26}, self.Host)
+    corner(self.Journal, 14)
+    make("UISizeConstraint", {MaxSize = Vector2.new(560, 620)}, self.Journal)
+    local title = label(self.Journal, "QUESTS", UDim2.new(1, -76, 0, 34), UDim2.fromOffset(16, 8), 21)
     title.Font = Enum.Font.GothamBold
-    button(self.Host, "×", UDim2.fromOffset(44, 44), UDim2.new(1, -52, 0, 4), C.Gold).Activated:Connect(function() self:Close() end)
+    button(self.Journal, "×", UDim2.fromOffset(44, 44), UDim2.new(1, -52, 0, 4), C.Gold).Activated:Connect(function() self:Close() end)
     self.Tabs = {}
-    for index, entry in ipairs({{"Daily", "DAILY"}, {"Weekly", "WEEKLY"}, {"Pass", "PASS"}}) do
+    for index, entry in ipairs({{"Daily", "DAILY"}, {"Weekly", "WEEKLY"}}) do
         local name = entry[1]
-        local tab = button(self.Host, entry[2], UDim2.new(1/3, -16, 0, 40),
-            UDim2.new((index - 1)/3, 16 - (index - 1)*8, 0, 51), C.Panel)
+        local tab = button(self.Journal, entry[2], UDim2.new(.5, -20, 0, 40),
+            UDim2.new((index - 1)/2, 16 - (index - 1)*12, 0, 51), C.Panel)
         self.Tabs[name] = tab
         tab.Activated:Connect(function()
             self.Period = name
@@ -236,14 +239,14 @@ function QuestUI.new(gui, config, _legacyClaimCallback, callbacks)
             self:_render()
         end)
     end
-    self.Countdown = label(self.Host, "Your progress is saved between visits", UDim2.new(1, -32, 0, 32),
+    self.Countdown = label(self.Journal, "Your progress is saved between visits", UDim2.new(1, -32, 0, 32),
         UDim2.fromOffset(16, 91), 12, C.Muted)
     self.List = make("ScrollingFrame", {Name = "QuestList", Size = UDim2.new(1, -32, 1, -164),
         Position = UDim2.fromOffset(16, 126), BackgroundTransparency = 1, BorderSizePixel = 0,
         CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 4, ScrollBarImageColor3 = C.Aqua, ScrollingDirection = Enum.ScrollingDirection.Y}, self.Host)
+        ScrollBarThickness = 4, ScrollBarImageColor3 = C.Aqua, ScrollingDirection = Enum.ScrollingDirection.Y}, self.Journal)
     make("UIListLayout", {Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder}, self.List)
-    self.Footer = label(self.Host, "",
+    self.Footer = label(self.Journal, "",
         UDim2.new(1, -32, 0, 30), UDim2.new(0, 16, 1, -34), 11, C.Muted)
     self.Button.Activated:Connect(function() self:Toggle() end)
     return self

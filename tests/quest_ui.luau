@@ -43,7 +43,14 @@ local UI = luau.load(source, {environment = {
     script={Parent={WaitForChild=function(_,name)return name end}},
     require=function(name)
         if name=="SeasonPanel" then
-            return luau.load(fs.readFile("src/client/SeasonPanel.luau"), {environment={UDim2=R.UDim2,Enum=R.Enum}})()
+            local env={UDim2=R.UDim2,UDim=R.UDim,Vector2=R.Vector2,Color3=R.Color3,
+                Instance={new=new},Enum=R.Enum,ColorSequence=R.ColorSequence,
+                script={Parent={WaitForChild=function(_,id)return id end}}}
+            env.require=function(id)
+                assert(id=="SeasonArt")
+                return luau.load(fs.readFile("src/client/SeasonArt.luau"), {environment=env})()
+            end
+            return luau.load(fs.readFile("src/client/SeasonPanel.luau"), {environment=env})()
         end
         assert(name=='VisualTheme'); return theme
     end,
@@ -52,6 +59,8 @@ local UI = luau.load(source, {environment = {
 }})()
 local gui = new('ScreenGui')
 local header = new('Frame'); header.Name = 'Header'; header.Parent = gui
+gui.AbsoluteSize=R.Vector2.new(1050,650);gui.AbsolutePosition=R.Vector2.zero
+header.AbsoluteSize=R.Vector2.new(282,82);header.AbsolutePosition=R.Vector2.new(760,4)
 local calls, opens, closes, allowed = {}, 0, 0, true
 local ui = UI.new(gui, {}, function(kind, id) table.insert(calls, {kind, id}) end, {
     CanOpen = function() return allowed end,
@@ -126,25 +135,84 @@ for _, width in ipairs({320,375,568,580,1280,1920}) do
     end
     check(not overlaps(map,quest) and not overlaps(map,bag) and not overlaps(quest,bag),'HUD buttons never overlap at width '..width)
 end
-local pass = {Day=7, Key="2026-12", ResetAt=3000, EndsAt=9000, Tier=1, Step=100, XP=110,
-    Tasks={{Title="Land 3 catches", Progress=3, Goal=3, XP=30}},
+local pass = {Day=7, Key="2026-12", ResetAt=3000, EndsAt=1168000, Tier=1, Step=100, XP=160,
+    Tasks={{Title="Land 3 catches", Progress=3, Goal=3, XP=30},
+        {Title="Catch 2 different species",Progress=1,Goal=2,XP=30},
+        {Title="Catch an uncommon or better",Progress=0,Goal=1,XP=20}},
     PaidStatus="Offline",
-    Free={Daily=40, Tiers={50,100}, Claimed=0, Available=90},
-    Premium={Daily=80, Tiers={100,200}, Claimed=0, Available=180}}
+    Free={Daily=40, Tiers={50,75,100,125,150,175,200,225,250,350}, Claimed=0, Available=90},
+    Premium={Daily=80, Tiers={100,150,200,250,300,350,400,450,500,700}, Claimed=0, Available=180}}
 local requests={}
 ui.Callbacks.PassAction=function(name,day)table.insert(requests,{name,day})end
-ui.Host.Visible=true
-fresh.Pass=pass;ui:Update(fresh);ui.Tabs.Pass.Activated:Fire()
-local rewards=ui.List:FindFirstChild("PassRewards")
-check(rewards and not ui.List:FindFirstChild("CollectionFinale") and ui.List:FindFirstChild("TierLadder"),"Pass tab renders")
-rewards:FindFirstChild("PremiumTrack"):FindFirstChild("Buy").Activated:Fire()
+fresh.Pass=pass
+ui:Update(fresh)
+local passUI = ui.Pass
+local function body() return passUI.Board:FindFirstChild("TrackArea") end
+local function foot(name) return passUI.Board:FindFirstChild("Footer"):FindFirstChild(name) end
+local function click(track,id) body():FindFirstChild(track.."Track"):FindFirstChild(id).Activated:Fire() end
+check(passUI.Button.Parent==header and passUI.Badge.Visible and not ui.Tabs.Pass,"direct HUD entry with claim notification")
+allowed=false;passUI.Button.Activated:Fire()
+check(not ui:IsOpen(),"pass respects journal guards")
+allowed=true;passUI.Button.Activated:Fire()
+check(ui:IsOpen() and not ui.Journal.Visible and body():FindFirstChild("Free0"),"pass opens directly")
+check(body():FindFirstChild("Free1"):FindFirstChild("Coins").Text=="+50","server tier amount")
+check(body():FindFirstChild("Premium1"):FindFirstChild("Lock")~=nil,"premium gated")
+check(body():FindFirstChild("Free1"):FindFirstChild("CoinArt")~=nil,"coin illustration")
+click("Premium","Unavailable")
 check(#requests==0,"unconfigured prompts are inert")
-rewards:FindFirstChild("FreeTrack"):FindFirstChild("Free").Activated:Fire()
+click("Free","Free")
 check(#requests==1 and requests[1][1]=="Free" and requests[1][2]==7,"claim waits for server")
-pass.PaidStatus="Active";ui:Update(fresh)
-ui.List:FindFirstChild("PassRewards"):FindFirstChild("PremiumTrack"):FindFirstChild("Premium").Activated:Fire()
+foot("Next").Activated:Fire()
+check(body():FindFirstChild("Premium10"):FindFirstChild("Coins").Text=="+700","last page accessible")
+local cached=passUI.Board
+ui:Update(fresh)
+check(cached==passUI.Board,"unchanged view keeps page")
+foot("Previous").Activated:Fire()
+check(body():FindFirstChild("Tier0")~=nil,"back to daily")
+for _,size in ipairs({{320,600},{390,772},{480,310},{568,275},{660,335},{812,354},{1000,620},{1920,1080}}) do
+    gui.AbsoluteSize=R.Vector2.new(size[1],size[2])
+    local portrait = size[1]<size[2]
+    header.AbsolutePosition=R.Vector2.new(portrait and 16 or size[1]-248,8)
+    header.AbsoluteSize=R.Vector2.new(portrait and 140 or 116,82)
+    ui:Step()
+    local hud=passUI.Button
+    local x=header.AbsolutePosition.X+hud.Position.X.Offset
+    local y=header.AbsolutePosition.Y+hud.Position.Y.Offset
+    check(x>=0 and x+hud.Size.X.Offset*passUI.HudScale.Scale<=size[1] and
+        (y>=102 or x+hud.Size.X.Offset<=header.AbsolutePosition.X),"HUD clear of health and header")
+    local board=passUI.Board
+    local scale=board:FindFirstChild("UIScale").Scale
+    check(board.Size.X.Offset*scale<=size[1] and board.Size.Y.Offset*scale<=size[2],"pass fits usable screen")
+    for _,o in ipairs(body():GetChildren()) do
+        if o.Name~="Path" then
+            check(o.Position.X.Offset>=0 and o.Position.Y.Offset>=0 and o.Position.X.Offset+o.Size.X.Offset<=body().Size.X.Offset+1
+                and o.Position.Y.Offset+o.Size.Y.Offset<=body().Size.Y.Offset+1,"track bounds "..o.Name)
+        end
+    end
+    foot("Switch").Activated:Fire()
+    check(body():FindFirstChild("Mission3") and not body():FindFirstChild("FreeTrack"),"mission page")
+    foot("Switch").Activated:Fire()
+end
+local active=table.clone(pass)
+active.PaidStatus="Active"
+fresh.Pass=active;ui:Update(fresh)
+click("Premium","Premium")
 check(#requests==2 and requests[2][1]=="Premium","active premium claim")
-ui.Tabs.Daily.Activated:Fire()
-check(not ui.List:FindFirstChild("PassRewards"),"switching tabs removes pass rows")
-ui:Destroy(); check(ui.Host.Parent == nil and ui.Button.Parent == nil, 'UI cleans up both hosts')
+local bought=table.clone(pass)
+bought.PaidStatus="Buy"
+bought.Free=table.clone(pass.Free)
+bought.Free.CheckedIn=true;bought.Free.Claimed=1;bought.Free.Available=0
+fresh.Pass=bought;ui:Update(fresh)
+check(not passUI.Badge.Visible and body():FindFirstChild("Free1"):FindFirstChild("Collected"),"collected badge and paid track ignored")
+click("Premium","Buy")
+check(#requests==3 and requests[3][1]=="Buy","purchase request")
+now=3001;ui:Step()
+click("Premium","Buy")
+check(#requests==3,"stale snapshot cannot prompt")
+passUI.Board:FindFirstChild("Banner"):FindFirstChild("Close").Activated:Fire()
+check(not ui:IsOpen() and not passUI.Board,"pass closes and releases images")
+ui.Button.Activated:Fire()
+check(ui.Journal.Visible and not ui.ShowPass,"quests open separately")
+ui:Destroy(); check(ui.Host.Parent == nil and ui.Button.Parent == nil and passUI.Button.Parent==nil, 'UI cleans up')
+
 print('PASS QuestUI '..checks..' functional/layout checks; production module and client compile')
