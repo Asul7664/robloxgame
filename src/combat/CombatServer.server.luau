@@ -90,10 +90,8 @@ shotRemote.OnServerEvent:Connect(function(player, origin, direction)
 	for _, value in {origin.X,origin.Y,origin.Z,direction.X,direction.Y,direction.Z,direction.Magnitude} do
 		if value ~= value or math.abs(value) == math.huge then return end
 	end
-	if (origin - root.Position).Magnitude > 8 then
-		origin = root.Position + Vector3.new(0, 1.4, 0)
-	end
-	if direction.Magnitude < 0.01 then
+	-- Reject invalid muzzle positions before committing the player's reload.
+	if not ((origin - root.Position).Magnitude <= 8) or direction.Magnitude < 0.01 then
 		return
 	end
 	-- One shot per load. The reload belongs to the player, so swapping a weak

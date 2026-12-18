@@ -133,7 +133,7 @@ do
 end
 
 -- The client sends no hit target. Actual server raycasting chooses the victim,
--- caps travel length and corrects an out-of-bounds ray origin.
+-- caps travel length and rejects an out-of-bounds ray origin.
 do
     local env, player, victim, hum = setup("Musket")
     env.RayResult = {Instance = victim.Torso}
@@ -144,8 +144,18 @@ do
     check(env.Messages[#env.Messages].Args[1] == true, "Server confirms musket hit")
     env.Combat.Shot.OnServerEvent:Fire(player, V.zero, V.xAxis)
     check(#env.Rays == 1, "Immediate repeated shot is server limited")
-    env:Advance(1.8); env.Combat.Shot.OnServerEvent:Fire(player, V.new(1000, 0, 0), V.xAxis)
-    check(env.Rays[2].Origin == player.Character.HumanoidRootPart.Position + V.new(0, 1.4, 0), "Origin beyond eight studs is corrected by server")
+    env:Advance(1.8)
+    local center = player.Character.HumanoidRootPart.Position
+    local messages = #env.Messages
+    for _, offset in {V.new(1000, 0, 0), V.new(0, -8.01, 0), V.new(5, 5, 5)} do
+        env.Combat.Shot.OnServerEvent:Fire(player, center + offset, V.xAxis)
+        check(#env.Rays == 1 and #hum.DamageCalls == 1 and #env.Messages == messages,
+            "Out-of-bounds shot cannot raycast, damage or confirm")
+    end
+    local boundary = center + V.new(0, 0, 8)
+    env.Combat.Shot.OnServerEvent:Fire(player, boundary, V.xAxis)
+    check(#env.Rays == 2 and env.Rays[2].Origin == boundary,
+        "Exactly eight studs is valid and a rejected shot does not start a reload")
     env:Advance(1.8); env.RayResult = nil
     env.Combat.Shot.OnServerEvent:Fire(player, V.zero, V.xAxis)
     check(env.Messages[#env.Messages].Args[1] == false, "A missed ray confirms no hit")
