@@ -43,6 +43,26 @@ local function reachReel(env, player)
 end
 
 do
+    local env, player, data = makeServer(901)
+    local token=reachReel(env, player)
+    env:Fire(player,"SkipLanding",token)
+    check(env:Last(player,"Stage").Stage=="Reeling" and #data.Bag==0,"Input cannot skip a fight")
+    env.reelResult="caught";env:Advance(.1)
+    env:Fire(player,"SkipLanding","unrelated")
+    check(env:Last(player,"Stage").Stage=="Landing" and data.PendingCatch.Token==token,"Skip requires the winning session")
+    env:Fire(player,"SkipLanding",token)
+    local award=env:Last(player,"Caught")
+    check(award and award.Token==token and #data.Bag==1 and not data.PendingCatch,"Skip commits the original reservation")
+    check(env:Last(player,"Stage").Stage=="Idle" and player.Character.Humanoid.WalkSpeed>0,"Movement resumes immediately")
+    local ending=env.broadcasts[#env.broadcasts]
+    check(ending.Kind=="CatchVisualEnd" and ending.Payload.Skipped and ending.Payload.Id==token,"Spectators also leave the old pose")
+    local xp=data.XP
+    env:Advance(1.1);env:Fire(player,"SkipLanding",token);env:Advance(4)
+    check(data.TotalCaught==1 and #data.Bag==1 and data.XP==xp and progress(data,"Daily","catch_total")==1,
+        "Neither repeated skips nor the old timeout duplicate a catch, XP or quest progress")
+end
+
+do
     local env, player, data = makeServer(201)
     check(env:Last(player, "Quests") ~= nil, "Initial sync sends quests without fishing session")
     local task = taskFor(data, "Daily", "catch_total")

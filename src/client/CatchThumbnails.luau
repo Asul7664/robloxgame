@@ -1,6 +1,5 @@
 -- One shared 480x192 atlas, cropped into 96px icons. Only visible rows are mounted.
 -- Existing approved art, native EditableImage or bounded portable gradient fallback.
-local AssetService=game:GetService("AssetService")
 local Sprite=require(script.Parent:WaitForChild("CatchSprite"))
 local Data=require(script.Parent:WaitForChild("ThumbnailArt"))
 local ModelView=require(script.Parent:WaitForChild("CreatureViewport"))
@@ -26,7 +25,7 @@ function Thumbs:_load()
         self.Pixels=pixels
         local image
         local native=pcall(function()
-            image=AssetService:CreateEditableImage({Size=Vector2.new(Data.Width,Data.Height)})
+            image=Sprite.CreateImage(Vector2.new(Data.Width,Data.Height))
             assert(image,"No native thumbnail budget")
             image:WritePixelsBuffer(Vector2.zero,Vector2.new(Data.Width,Data.Height),pixels)
             -- Test Content construction inside the guard as well.
@@ -64,7 +63,7 @@ end
 function Thumbs:_mount(e)
     if e.Active or e.Building then return end
     if Sprite.Has(e.Species) and Data.Slots[e.Species]==nil then
-        e.Portrait=Sprite.Mount(e.Canvas,e.Species,false,e.Known)
+        e.Portrait=Sprite.Mount(e.Canvas,e.Species,false,e.Known,true,78)
         e.Active=e.Portrait~=nil;e.Root:SetAttribute("ThumbnailReady",e.Portrait and e.Portrait.Ready==true);return
     end
     if Data.Slots[e.Species]==nil and (e.Species=="verity" or self.Config.ById[e.Species].UseModelPortrait==true) then
@@ -89,35 +88,13 @@ function Thumbs:_mount(e)
         end
         if not ok then
             if label then label:Destroy()end
-            local res,step=64,16
-            local root=make("Frame",{Name="PortableThumbnail",Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ZIndex=2},e.Canvas)
-            local count=0
-            for x=0,res-1 do
-                for y=0,res-1,step do
-                    if not alive()then root:Destroy();return end
-                    local height=math.min(step,res-y);local colors,alphas={},{};local visible=false
-                    for j=0,height-1 do
-                        local c,a=sample(self.Pixels,index,x,y+j,res)
-                        colors[j+1]=e.Known and c or Color3.fromRGB(37,54,65);alphas[j+1]=a
-                        if a<0.995 then visible=true end
-                    end
-                    if visible then
-                        local ck={ColorSequenceKeypoint.new(0,colors[1])}
-                        local ak={NumberSequenceKeypoint.new(0,alphas[1])}
-                        for j=1,height do
-                            ck[#ck+1]=ColorSequenceKeypoint.new((j-0.5)/height,colors[j])
-                            ak[#ak+1]=NumberSequenceKeypoint.new((j-0.5)/height,alphas[j])
-                        end
-                        ck[#ck+1]=ColorSequenceKeypoint.new(1,colors[height]);ak[#ak+1]=NumberSequenceKeypoint.new(1,alphas[height])
-                        local strip=make("Frame",{Size=UDim2.fromScale(1/res,height/res),Position=UDim2.fromScale(x/res,y/res),
-                            BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,ZIndex=2},root)
-                        make("UIGradient",{Rotation=90,Color=ColorSequence.new(ck),Transparency=NumberSequence.new(ak)},strip)
-                        count=count+1
-                    end
-                end
-                if x%12==11 then task.wait()end
-            end
-            root:SetAttribute("StripCount",count)
+            local res=78
+            local root=make("Frame",{Name="PortableThumbnail",Size=UDim2.fromScale(1,1),
+                BackgroundTransparency=1,Visible=false,ZIndex=2},e.Canvas)
+            local complete=Sprite.DrawPortable(root,res,1,e.Known,alive,
+                function(x,y) return sample(self.Pixels,index,x-1,y-1,res) end)
+            if not complete then root:Destroy();return end
+            root.Visible=true
         end
         if alive()then e.Active=true;e.Building=false;e.Root:SetAttribute("ThumbnailReady",true)end
     end)

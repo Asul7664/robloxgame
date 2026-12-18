@@ -59,7 +59,8 @@ fishEnv.quests={IsOpen=function()return false end}
 fishEnv.voyage={IsOpen=function()return false end,IsDriving=function()return false end}
 fishEnv.modal={Visible=false};fishEnv.modalController={Blocked=false}
 fishEnv.landingPlaying=function()return false end;fishEnv.talking=function()return false end
-fishEnv.catchReveal={IsVisible=function()return false end,Hide=function()end}
+fishEnv.reveal={Visible=false}
+fishEnv.catchReveal={IsVisible=function()return false end,Hide=function()end,Prepare=function()end}
 fishEnv.Action={FireServer=function(_,...)table.insert(requests,{...})end}
 fishEnv.updateStage=function()end;fishEnv.notify=function()end
 local fish=luau.load([[local activeInput,holding,pendingRelease=nil,false,false

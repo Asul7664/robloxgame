@@ -59,6 +59,7 @@ dodges = DodgeService.new(DodgeSettings, send, function(player)
     return sessions[player] ~= nil or not Profiles.Get(player)
 end)
 limitsPerSecond.Dodge = 4
+limitsPerSecond.SkipLanding = 3
 limitsPerSecond.WeaponBuy = 2
 limitsPerSecond.Pass = 2
 local function rootOf(player)
@@ -174,7 +175,7 @@ local function finish(player, reason)
                 end
             end
         end
-        Update:FireAllClients("CatchVisualEnd",{UserId=player.UserId,Id=s.Id})
+        Update:FireAllClients("CatchVisualEnd",{UserId=player.UserId,Id=s.Id,Skipped=s.Skipped})
     elseif reason then notice(player, reason) end
 end
 -- Studio-only shortcut; uses the real encounter/reward path, never a remote.
@@ -415,6 +416,15 @@ Action.OnServerEvent:Connect(function(player, kind, id, value)
     if kind == "BoatDock" then boats:Dock(player); return end
     local s = sessions[player]
     if not s or type(id) ~= "string" or id ~= s.Id then return end
+    if kind == "SkipLanding" then
+        -- Only shorten an already won presentation. The normal finish path
+        -- commits the existing reservation and releases movement exactly once.
+        if s.Stage=="Landing" and s.PendingCatch then
+            s.Skipped=true
+            finish(player)
+        end
+        return
+    end
     if kind == "Cancel" then
         if s.Stage=="Landing" then return end -- already won; finish the short presentation
         finish(player, "Cast cancelled."); return end

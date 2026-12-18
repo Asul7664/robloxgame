@@ -27,6 +27,7 @@ local LandingEffects = require(script.Parent:WaitForChild("LandingEffects"))
 local landingEffects = LandingEffects.new(Config, castEffects)
 local pendingCaught = nil
 local landingEndsAt = 0
+local skippedLanding
 local function landingPlaying()
     -- The server's presentation clock remains a barrier even if a model could
     -- not be mounted. An active local visual must also finish before the card.
@@ -415,9 +416,9 @@ local function updateStage()
     end
 end
 local function openModal(mode)
+    if catchReveal:IsVisible() or reveal.Visible or landingPlaying() then return end
     if dodge and dodge:IsBusy() then return end
     if stageName ~= "Idle" then notify("Finish or cancel fishing first."); return end
-    catchReveal:Hide(true)
     if voyage then voyage:Close() end
     if quests then quests:Close() end
     if dialogue then dialogue:Close() end
@@ -537,10 +538,7 @@ local function press(input, fromTouchButton)
     if not input or not (input.UserInputType == Enum.UserInputType.MouseButton1
         or (fromTouchButton and input.UserInputType == Enum.UserInputType.Touch)) then return end
     if stageName=="Landing" or landingPlaying() then return end
-    if catchReveal:IsVisible() then
-        if catchReveal:CanDismiss() then catchReveal:Hide(false) end
-        return -- closing a portrait never begins another cast
-    end
+    if catchReveal:IsVisible() or reveal.Visible then return end
     if modalController and modalController.Blocked then return end
     if talking() or modal.Visible or quests:IsOpen() or (voyage and (voyage:IsOpen() or voyage:IsDriving())) or activeInput or UIS:GetFocusedTextBox() then return end
     if not data then notify("Your profile is still loading."); return end
@@ -622,8 +620,26 @@ modalController = ModalController.new({modal,quests.Host,voyage.Host,dialogue.Ho
     if blocked then mobile:Cancel(); release(nil,true); panel.Visible=false; toast.Visible=false; toastUntil=0 end
     if player.Character then player.Character:SetAttribute("CombatUIBlocked",blocked or stageName~="Idle") end
 end)
+catchReveal.OnSkip=function(phase,key)
+    if phase=="Summary" then
+        if reveal.Visible and key==revealToken then hideReveal(true) end
+    elseif phase=="Landing" and landingPlaying() then
+        if stageName=="Landing" and sessionId and sessionId==key and skippedLanding~=key then
+            skippedLanding=key
+            landingEndsAt=0
+            landingEffects:SkipOwner(key)
+            Action:FireServer("SkipLanding",key)
+        elseif key==true and studioPreview then
+            studioPreview:Stop()
+            landingEffects:ClearPreviews()
+        end
+    end
+end
 UIS.InputBegan:Connect(function(input, processed)
     if processed or UIS:GetFocusedTextBox() then return end
+    if stageName=="Landing" or landingPlaying() then return end
+    if (catchReveal:IsVisible() or reveal.Visible)
+        and not (RunService:IsStudio() and input.KeyCode==Enum.KeyCode.P) then return end
     if input.KeyCode == Enum.KeyCode[DodgeSettings.LEFT_KEY] then dodge:Request("Left")
     elseif input.KeyCode == Enum.KeyCode[DodgeSettings.RIGHT_KEY] then dodge:Request("Right")
     elseif dodge:IsBusy() then return
@@ -696,13 +712,21 @@ Update.OnClientEvent:Connect(function(kind, payload)
             displayBar = 0.5; displayFish = 0.5; Action:FireServer("Input", sessionId, holding)
         elseif stageName == "Landing" then
             holding=false;activeInput=nil;catchReveal:Hide(true)
+            skippedLanding=nil
             landingEndsAt=payload.Started+payload.Duration
+            catchReveal:Prepare(payload.Species)
         elseif stageName == "Idle" then pendingRelease = false; holding = false; activeInput=nil end
         updateStage()
     elseif kind == "Reel" then
         if stageName == "Reeling" and payload.Id == sessionId then latest = payload end
     elseif kind == "Caught" then
         if not payload.Record or not Config.ById[payload.Record.Species] then return end
+        if skippedLanding and payload.Token==skippedLanding then
+            skippedLanding=nil
+            notify(string.format("%s  ·  %.2f kg  ·  +%d XP%s",fishName(payload.Record),payload.Record.Kg,
+                payload.XP,payload.LevelUp and "  ·  LEVEL UP!" or ""),fishColor(Config.ById[payload.Record.Species]),2)
+            return
+        end
         if landingPlaying()then pendingCaught=payload;return end
         local r = payload.Record; local fish = Config.ById[r.Species]
         local suffix = payload.LevelUp and " · LEVEL UP!" or (payload.New and " · New bestiary discovery!" or "")
@@ -718,7 +742,10 @@ RunService.RenderStepped:Connect(function(dt)
     local safeSize=gui.AbsoluteSize
     layoutHeader(safeSize.X,safeSize.Y)
     mobile:Step(safeSize)
-    if pendingCaught and not landingPlaying()then
+    local landing=landingPlaying()
+    local landingKey=landing and (stageName=="Landing" and sessionId or (studioPreview and true))
+    catchReveal:StepSkip(landingKey,reveal.Visible and revealToken)
+    if pendingCaught and not landing then
         local p=pendingCaught;pendingCaught=nil;showCatchReveal(p.Record,p)
     end
     panel.Visible=stageName~="Landing" and not modalController.Blocked and not landingPlaying() and not voyage:IsDriving()

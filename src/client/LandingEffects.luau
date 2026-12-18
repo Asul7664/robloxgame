@@ -34,12 +34,19 @@ function FX:_remove(id)
     if self.CastEffects then self.CastEffects:EndLanding(c.Data,c.Line)end
     c.Root:Destroy();self.Active[id]=nil
 end
+function FX:SkipOwner(id)
+    -- Mark it closed even if input landed between the Stage and visual packets.
+    local c=self.Active[id]
+    if c and c.Data.UserId~=Players.LocalPlayer.UserId then return end
+    self.Seen[id]=workspace:GetServerTimeNow()
+    self:_remove(id)
+end
 function FX:Handle(kind,p)
     if self.Dead then return end
     if kind=='CatchVisualEnd' then
         local c=self.Active[p.Id]
         -- Complete normally by the shared clock. Explicit end only removes stale visuals.
-        if c and workspace:GetServerTimeNow()>=c.Data.Started+c.Data.Duration then self:_remove(p.Id)end
+        if c and (p.Skipped or workspace:GetServerTimeNow()>=c.Data.Started+c.Data.Duration) then self:_remove(p.Id)end
         return
     end
     if kind~='CatchVisual' or not Models.Has(p.Species)or self.Seen[p.Id]then return end
