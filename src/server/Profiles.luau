@@ -65,8 +65,6 @@ local function clean(raw)
     data.Quests = Quests.Clean(raw.Quests)
     CatchLedger.Recover(data, Config, raw)
     data.Season = SeasonPass.Clean(raw.Season, Config, workspace:GetServerTimeNow())
-    data.SahurQualified = raw.SahurQualified == true
-    SeasonPass.Collection(data, Config)
     return data
 end
 function Profiles.Get(player)

@@ -61,18 +61,6 @@ function Panel.Render(ui,view,styles)
     trackCard("Free",0,C.Aqua,tracks)
     trackCard("Premium",.5,C.Gold,tracks)
 
-    local prize=card("CollectionFinale",view.Qualified and 0 or 4,154)
-    line(prize,"TUNG TUNG SAHUR  ·  "..view.Caught.." / "..view.Total,4,28,13,C.Gold,true)
-    local offline=view.PrizeStatus=="Offline"
-    local description=offline and "Planned Roblox avatar prize. Complete the collection to qualify. No paid pass needed."
-        or "Complete the collection for a free Roblox avatar item while supplies last. No paid pass needed."
-    line(prize,description,32,64,12,C.Ink)
-    local status=offline and (view.Qualified and "Qualified  ·  Coming soon" or "Coming soon")
-        or view.PrizeStatus=="Owned" and "In Roblox inventory"
-        or view.PrizeStatus=="Checking" and "Checking…"
-        or view.Qualified and "Check free availability" or "Complete the collection"
-    action(prize,"Avatar",status,100,C.Gold,view.Qualified and view.PrizeStatus=="Ready")
-
     local jobs=card("PassMissions",3,168)
     line(jobs,"DAILY MISSIONS",6,24,14,C.Aqua,true)
     for i,task in ipairs(view.Tasks) do
@@ -83,7 +71,7 @@ function Panel.Render(ui,view,styles)
             UDim2.fromOffset(90,42),UDim2.new(1,-100,0,29+(i-1)*44),12,done and C.Aqua or C.Gold)
         meter.TextXAlignment=Enum.TextXAlignment.Right
     end
-    local tiers=card("TierLadder",5,62+#view.Free.Tiers*34)
+    local tiers=card("TierLadder",4,62+#view.Free.Tiers*34)
     local function column(text,x,w,y,color,bold)
         local l=label(tiers,text,UDim2.new(w,-4,0,32),UDim2.new(x,2,0,y),12,color)
         l.TextXAlignment=Enum.TextXAlignment.Center

@@ -24,13 +24,6 @@ function Service.new(config,profiles,notify,refresh)
             local p=self.Players[player]
             if p and p.PassId==id and purchased then self:_ownership(player,p,true) end
         end)
-        self.Market.PromptPurchaseFinished:Connect(function(player,id,purchased)
-            local p=self.Players[player]
-            if p and p.Offered and id==Settings.SahurAssetId then
-                p.Offered=nil
-                if purchased then self:_avatar(player,p,false) else self.Refresh(player) end
-            end
-        end)
     end
     return self
 end
@@ -76,45 +69,7 @@ function Service:Snapshot(player,data,now)
     view.PaidStatus=not p.PassId and "Offline" or p.Owned and "Active"
         or p.Checking and "Checking" or not p.Checked and "Retry"
         or view.EndsAt-now <= 86400 and "Closing" or "Buy"
-    view.PrizeStatus=(not self.Market or data.TestMode or not validId(Settings.SahurAssetId))
-        and "Offline" or p.HasAvatar and "Owned" or p.Busy and "Checking" or "Ready"
     return view
-end
-function Service:_avatar(player,p,prompt)
-    local data=self:_live(player,p)
-    local id=Settings.SahurAssetId
-    if not data or not validId(id) or not self.Market or p.Busy or p.HasAvatar then return end
-    if prompt and p.Offered and os.clock()-p.Offered < 90 then return end
-    Pass.Collection(data,self.Config)
-    if not data.SahurQualified then return end
-    p.Busy=true
-    local function done(message)
-        p.Busy=false
-        if self:_live(player,p) then
-            self.Refresh(player)
-            if message then self.Notify(player,message) end
-        end
-    end
-    local market=self.Market
-    local ok,owns=pcall(market.PlayerOwnsAssetAsync,market,player,id)
-    if not self:_live(player,p) then return end
-    if not ok then return done("Roblox inventory unavailable. Try again later.") end
-    if owns then
-        p.HasAvatar=true
-        return done("Tung Tung Sahur is in your Roblox inventory!")
-    end
-    if not prompt then return done("Check your Roblox inventory, then retry if necessary.") end
-    local success,info=pcall(market.GetProductInfoAsync,market,id,Enum.InfoType.Asset)
-    if not self:_live(player,p) then return end
-    -- Reject paid or unknown pricing before opening the native Roblox confirmation.
-    if not success or type(info)~="table" or info.AssetId~=id or info.IsForSale~=true
-        or info.PriceInRobux~=0 or (type(info.Remaining)=="number" and info.Remaining<=0) then
-        return done("Free stock unavailable. Your collection milestone is saved.")
-    end
-    p.Offered=os.clock()
-    local opened=pcall(market.PromptPurchase,market,player,id,false)
-    if not opened then p.Offered=nil; return done("Roblox could not open the offer. Try later.") end
-    done()
 end
 function Service:Request(player,action,day,now)
     local data=self.Profiles.Get(player)
@@ -131,11 +86,9 @@ function Service:Request(player,action,day,now)
         end
         return
     end
-    if not self.Market or data.TestMode or p.NextRequest>now then return end
+    if action~="Buy" or not self.Market or data.TestMode or p.NextRequest>now then return end
     p.NextRequest=now+5
-    if action=="Avatar" then
-        self:_avatar(player,p,true)
-    elseif action=="Buy" and p.PassId and not p.Owned and not p.Checking then
+    if p.PassId and not p.Owned and not p.Checking then
         if not p.Checked then self:_ownership(player,p,false); return end
         if Pass.Snapshot(data,self.Config,now).EndsAt-now<=86400 then return end
         local ok=pcall(self.Market.PromptGamePassPurchase,self.Market,player,p.PassId)

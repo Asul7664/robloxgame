@@ -69,15 +69,6 @@ function Pass.Record(data, config, record, now)
     s.XP = math.min(maxXP, s.XP + earned)
 end
 
--- Completing a catalog once qualifies permanently, even across new species and seasons.
-function Pass.Collection(data,config)
-    local count, total = 0, #config.Fish
-    for _, fish in ipairs(config.Fish) do
-        if data.Bestiary[fish.Id] == true then count += 1 end
-    end
-    if total > 0 and count == total then data.SahurQualified = true end
-    return count, total, data.SahurQualified == true
-end
 local function claimAmount(s,track)
     local amount = s["Daily"..track] and 0 or daily[track]
     local xp = track == "Free" and not s.DailyFree and 20 or 0
@@ -102,10 +93,8 @@ end
 function Pass.Snapshot(data, config, now)
     local s = ensure(data,config,now)
     local _, _, ends = period(now)
-    local caught,total,qualified = Pass.Collection(data,config)
     local result = {Key=s.Key, Day=s.Day, ResetAt=(s.Day+1)*86400, EndsAt=ends,
-        XP=s.XP, Step=step, Tier=math.floor(s.XP/step), Tasks=missions(s),
-        Caught=caught, Total=total, Qualified=qualified}
+        XP=s.XP, Step=step, Tier=math.floor(s.XP/step), Tasks=missions(s)}
     for track, tiers in pairs(rewards) do
         result[track] = {Tiers=table.clone(tiers), Claimed=s[track], Daily=daily[track],
             CheckedIn=s["Daily"..track], Available=claimAmount(s,track)}

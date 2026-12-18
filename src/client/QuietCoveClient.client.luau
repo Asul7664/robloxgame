@@ -285,9 +285,7 @@ local function renderModal()
             if known==true and Config.ById[id] then count=count+1 end
         end
         modalTitle.Text = string.format("BRAINROT BESTIARY · %d/%d", count, #Config.Fish)
-        row((data.SahurQualified or count == #Config.Fish)
-            and "Collection complete! Check the Sahur reward in Quests > Pass."
-            or "Collect every species for the Sahur milestone. See Quests > Pass.", C.Gold, 64)
+        if count == #Config.Fish then row("Collection complete!", C.Gold, 44) end
         for _, fish in ipairs(Config.Fish) do
             local known = data.Bestiary[fish.Id]
             fishRow(fish,nil,known==true)

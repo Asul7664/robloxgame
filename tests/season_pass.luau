@@ -24,8 +24,7 @@ env.Players.PlayerRemoving:Fire(tester)
 local full={Coins=1000000000}
 local amount,reason=Pass.Claim(full,config,v.Day*86400,"Free",v.Day,false)
 check(amount==0 and reason=="Full" and not full.Season.DailyFree,"normal capped wallet preserves claim")
-check(v.Total==#config.Fish and v.Caught==0 and not v.Qualified,"unearned finale")
-check(v.PaidStatus=="Offline" and v.PrizeStatus=="Offline","disabled configuration")
+check(v.PaidStatus=="Offline" and v.PrizeStatus==nil,"disabled configuration")
 local ids={}
 for _,fish in ipairs(config.Fish)do
     check(not ids[fish.Id],"duplicate "..fish.Id);ids[fish.Id]=true
@@ -60,12 +59,7 @@ data=env.Profiles.Get(returning)
 check(data.Season.DailyFree and data.Season.XP==earnedXP and data.TotalCaught==1,"pending catch recovery counts once")
 check(data.Coins==40,"currency and cursor persist together")
 local t=1767139200 -- 2025-12-31 UTC
-local profile={Coins=0,Bestiary={bogus=true}}
-for _,fish in ipairs(config.Fish)do profile.Bestiary[fish.Id]=true end
-profile.Bestiary[config.Fish[1].Id]=false
-check(not Pass.Snapshot(profile,config,t).Qualified,"unknown ID cannot fill a missing species")
-profile.Bestiary[config.Fish[1].Id]=true
-check(Pass.Snapshot(profile,config,t).Qualified,"all actual species qualify")
+local profile={Coins=0,Bestiary={}}
 local rare
 for _,fish in ipairs(config.Fish) do if fish.Rarity>=2 then rare=fish.Id;break end end
 for i=1,6 do Pass.Record(profile,config,{Species=i==1 and rare or config.Fish[1].Id},t) end
@@ -76,7 +70,7 @@ check(Pass.Claim(profile,config,t,"Premium",day,false)==0,"free users cannot cla
 check(Pass.Claim(profile,config,t,"Premium",day,true)==180,"late premium retroactive grant")
 check(Pass.Claim(profile,config,t,"Premium",day,true)==0,"no paid duplicate")
 local nextMonth=Pass.Snapshot(profile,config,t+86400)
-check(nextMonth.Key=="2026-01" and nextMonth.XP==0 and nextMonth.Qualified,"month rollover retains finale")
+check(nextMonth.Key=="2026-01" and nextMonth.XP==0,"month rollover resets XP")
 check(Pass.Claim(profile,config,t+86400,"Free",day,true)==0,"delayed claim blocked")
 check(Pass.Claim(profile,config,t+86400,"Free",day+1,false)==40,"new check-in")
 local tomorrow=Pass.Snapshot(profile,config,t+172800)
@@ -91,17 +85,10 @@ check(cleaned.XP==0 and cleaned.Free==0 and cleaned.Catches==0 and next(cleaned.
 local function signal()
     return {Connect=function(self,callback)self.fire=callback end}
 end
-local market={PromptGamePassPurchaseFinished=signal(),PromptPurchaseFinished=signal(),
-    paid=false,hasItem=false,price=0,stock=1,offers=0,purchases=0}
+local market={PromptGamePassPurchaseFinished=signal(),paid=false,purchases=0}
 function market:UserOwnsGamePassAsync(id,pass) assert(id==641 and pass==88);return self.paid end
 function market:PromptGamePassPurchase(who,pass)assert(who==returning and pass==88);self.purchases+=1 end
-function market:PlayerOwnsAssetAsync(who,asset)assert(who==returning and asset==77);return self.hasItem end
-function market:GetProductInfoAsync(id,kind)
-    assert(id==77 and kind==R.Enum.InfoType.Asset)
-    return {AssetId=77,IsForSale=true,Remaining=self.stock,PriceInRobux=self.price}
-end
-function market:PromptPurchase(who,id)assert(who==returning and id==77);self.offers+=1 end
-local settings={PassIds={["2026-01"]=88},SahurAssetId=77,UniverseId=31}
+local settings={PassIds={["2026-01"]=88},UniverseId=31}
 local game={GameId=31,GetService=function(_,name)if name=="RunService" then return env.RunService end;return market end}
 local Service=luau.load(fs.readFile("src/server/SeasonService.luau"),{environment={
     game=game,Enum=R.Enum,script={Parent=env.server},task={spawn=function(fn)fn()end},
@@ -118,20 +105,15 @@ market.paid=true;market.PromptGamePassPurchaseFinished.fire(returning,89,true)
 check(view().PaidStatus=="Retry","foreign offer ignored")
 market.PromptGamePassPurchaseFinished.fire(returning,88,true)
 check(view().PaidStatus=="Active","ownership independently verified")
-request("Avatar");check(market.offers==0,"incomplete inventory locked")
 for _,fish in ipairs(config.Fish)do data.Bestiary[fish.Id]=true end
-market.price=10;request("Avatar");market.price=0;market.stock=0;request("Avatar")
-check(market.offers==0,"paid and sold-out item never prompted")
-market.stock=1;request("Avatar")
+local before=market.purchases
 request("Avatar")
-check(market.offers==1,"official prompt after all species")
-market.PromptPurchaseFinished.fire(returning,77,true)
-check(view().PrizeStatus~="Owned","purchase event cannot forge inventory")
-market.hasItem=true;request("Avatar")
-check(view().PrizeStatus=="Owned" and market.offers==1,"inventory ownership stops repeat offers")
+check(view().Qualified==nil and data.SahurQualified==nil and market.purchases==before,"obsolete request ignored after collection completion")
 check(service:Snapshot(returning,data,now+32*86400).PaidStatus=="Offline","previous pass cannot unlock next month")
 env.Players.PlayerRemoving:Fire(returning)
 local again=env:Player(641)
 env.Players.PlayerAdded:Fire(again)
-check(env.Profiles.Get(again).SahurQualified,"permanent milestone survives rejoin")
+for _,fish in ipairs(config.Fish) do
+    check(env.Profiles.Get(again).Bestiary[fish.Id],"collection survives rejoin")
+end
 print("PASS Cove Pass",checks,"checks,",#config.Fish,"reachable species")
