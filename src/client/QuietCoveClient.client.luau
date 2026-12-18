@@ -285,6 +285,9 @@ local function renderModal()
             if known==true and Config.ById[id] then count=count+1 end
         end
         modalTitle.Text = string.format("BRAINROT BESTIARY · %d/%d", count, #Config.Fish)
+        row((data.SahurQualified or count == #Config.Fish)
+            and "Collection complete! Check the Sahur reward in Quests > Pass."
+            or "Collect every species for the Sahur milestone. See Quests > Pass.", C.Gold, 64)
         for _, fish in ipairs(Config.Fish) do
             local known = data.Bestiary[fish.Id]
             fishRow(fish,nil,known==true)
@@ -433,6 +436,7 @@ voyage = VoyageUI.new(gui,Config,Action,{
 quests = QuestUI.new(gui, Config, function(periodKind, taskId)
     notify("Visit an NPC to accept quests and collect rewards. Your journal tracks progress.")
 end, {
+    PassAction = function(action, day) Action:FireServer("Pass", action, day) end,
     CanOpen = function()
         if dodge and dodge:IsBusy() then return false end
         if stageName ~= "Idle" or landingPlaying() or catchReveal:IsVisible() then

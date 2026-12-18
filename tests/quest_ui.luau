@@ -40,7 +40,13 @@ function Methods:FindFirstChild(name) for _, child in ipairs(self.Children) do i
 function Methods:Destroy() for _, child in ipairs(self:GetChildren()) do child:Destroy() end; self.Parent = nil end
 local UI = luau.load(source, {environment = {
     game={GetService=function() return {WaitForChild=function() return {WaitForChild=function() return 'VisualTheme' end} end} end},
-    require=function(name) assert(name=='VisualTheme'); return theme end,
+    script={Parent={WaitForChild=function(_,name)return name end}},
+    require=function(name)
+        if name=="SeasonPanel" then
+            return luau.load(fs.readFile("src/client/SeasonPanel.luau"), {environment={UDim2=R.UDim2,Enum=R.Enum}})()
+        end
+        assert(name=='VisualTheme'); return theme
+    end,
     Instance = {new = new}, Color3 = R.Color3, UDim = R.UDim, UDim2 = R.UDim2, Vector2 = R.Vector2,
     Enum = R.Enum, workspace = {GetServerTimeNow = function() return 1000 + now end}, os = {clock = function() return now end},
 }})()
@@ -120,5 +126,27 @@ for _, width in ipairs({320,375,568,580,1280,1920}) do
     end
     check(not overlaps(map,quest) and not overlaps(map,bag) and not overlaps(quest,bag),'HUD buttons never overlap at width '..width)
 end
+local pass = {Day=7, Key="2026-12", ResetAt=3000, EndsAt=9000, Tier=1, Step=100, XP=110,
+    Tasks={{Title="Land 3 catches", Progress=3, Goal=3, XP=30}}, Total=12, Caught=9,
+    PaidStatus="Offline", PrizeStatus="Offline",
+    Free={Daily=40, Tiers={50,100}, Claimed=0, Available=90},
+    Premium={Daily=80, Tiers={100,200}, Claimed=0, Available=180}}
+local requests={}
+ui.Callbacks.PassAction=function(name,day)table.insert(requests,{name,day})end
+ui.Host.Visible=true
+fresh.Pass=pass;ui:Update(fresh);ui.Tabs.Pass.Activated:Fire()
+local rewards=ui.List:FindFirstChild("PassRewards")
+check(rewards and ui.List:FindFirstChild("CollectionFinale") and ui.List:FindFirstChild("TierLadder"),"Pass tab renders")
+rewards:FindFirstChild("PremiumTrack"):FindFirstChild("Buy").Activated:Fire()
+ui.List:FindFirstChild("CollectionFinale"):FindFirstChild("Avatar").Activated:Fire()
+check(#requests==0,"unconfigured prompts are inert")
+rewards:FindFirstChild("FreeTrack"):FindFirstChild("Free").Activated:Fire()
+check(#requests==1 and requests[1][1]=="Free" and requests[1][2]==7,"claim waits for server")
+pass.PaidStatus="Active";pass.Qualified=true;pass.PrizeStatus="Ready";ui:Update(fresh)
+ui.List:FindFirstChild("PassRewards"):FindFirstChild("PremiumTrack"):FindFirstChild("Premium").Activated:Fire()
+ui.List:FindFirstChild("CollectionFinale"):FindFirstChild("Avatar").Activated:Fire()
+check(#requests==3 and requests[2][1]=="Premium" and requests[3][1]=="Avatar","active premium and prize requests")
+ui.Tabs.Daily.Activated:Fire()
+check(not ui.List:FindFirstChild("PassRewards"),"switching tabs removes pass rows")
 ui:Destroy(); check(ui.Host.Parent == nil and ui.Button.Parent == nil, 'UI cleans up both hosts')
 print('PASS QuestUI '..checks..' functional/layout checks; production module and client compile')

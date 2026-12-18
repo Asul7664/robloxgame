@@ -139,6 +139,7 @@ function Environment.new()
     local replicated = node("ReplicatedStorage")
     local shared = child(replicated, "Folder", "QuietCove")
     local server = node("Folder", "QuietCove")
+    for _, name in ipairs({"SeasonPass", "SeasonSettings", "SeasonService"}) do child(server, "ModuleScript", name) end
     for _, name in ipairs({"Config", "BrainrotExpansion", "Quests", "CatchLedger", "CastMath", "Reel", "FightBalance", "EquipmentModels", "SideDodge", "WeaponCatalog", "VisualTheme"}) do child(shared, "ModuleScript", name) end
     for _, name in ipairs({"Profiles", "TesterAccess", "World", "Archipelago", "BoatService", "DodgeService", "WeaponShop", "WeaponModels", "NPCDialogueService", "WaterHazardService", "SharkVisual"}) do child(server, "ModuleScript", name) end
     local combat=child(replicated,'Folder','Combat');child(combat,'ModuleScript','Damage')
@@ -244,6 +245,8 @@ function Environment.new()
     local paths = {Config = "src/shared/Config.luau", BrainrotExpansion = "src/shared/BrainrotExpansion.luau",
         Quests = "src/shared/Quests.luau", CatchLedger = "src/shared/CatchLedger.luau",
         CastMath = "src/shared/CastMath.luau", Profiles = "src/server/Profiles.luau",
+        SeasonPass="src/server/SeasonPass.luau", SeasonService="src/server/SeasonService.luau",
+        SeasonSettings="src/server/SeasonSettings.luau",
         SideDodge = "src/shared/SideDodge.luau", DodgeService = "src/server/DodgeService.luau",
         WeaponCatalog = "src/shared/WeaponCatalog.luau", WeaponShop = "src/server/WeaponShop.luau",
         VisualTheme = "src/shared/VisualTheme.luau", NPCDialogueService="src/server/NPCDialogueService.luau",

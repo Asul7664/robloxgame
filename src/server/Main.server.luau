@@ -13,6 +13,8 @@ local CastMath = require(shared:WaitForChild("CastMath"))
 local FightBalance = require(shared:WaitForChild("FightBalance"))
 local CatchLedger = require(shared:WaitForChild("CatchLedger"))
 local Quests = require(shared:WaitForChild("Quests"))
+local SeasonPass = require(script.Parent:WaitForChild("SeasonPass"))
+local SeasonService = require(script.Parent:WaitForChild("SeasonService"))
 local DodgeSettings = require(shared:WaitForChild("SideDodge"))
 local DodgeService = require(script.Parent:WaitForChild("DodgeService"))
 local WaterHazardService = require(script.Parent:WaitForChild("WaterHazardService"))
@@ -58,6 +60,7 @@ dodges = DodgeService.new(DodgeSettings, send, function(player)
 end)
 limitsPerSecond.Dodge = 4
 limitsPerSecond.WeaponBuy = 2
+limitsPerSecond.Pass = 2
 local function rootOf(player)
     local c = player.Character
     local h = c and c:FindFirstChildOfClass("Humanoid")
@@ -84,10 +87,14 @@ local function zoneAt(root)
     end
     return nil
 end
+local season
 local function syncQuests(player, data)
     data = data or Profiles.Get(player)
     if not data then return end
-    send(player, "Quests", Quests.Snapshot(data, Config, workspace:GetServerTimeNow(), player.UserId))
+    local now = workspace:GetServerTimeNow()
+    local snapshot = Quests.Snapshot(data, Config, now, player.UserId)
+    snapshot.Pass = season:Snapshot(player, data, now)
+    send(player, "Quests", snapshot)
     questSentAt[player] = os.clock()
 end
 local function sync(player)
@@ -100,6 +107,7 @@ local function sync(player)
     send(player, "Profile", {Data = data, MemoryOnly = Profiles.MemoryOnly})
     syncQuests(player, data)
 end
+season = SeasonService.new(Config, Profiles, notice, sync)
 local function getSahur()
     if not sahur then
         local SahurService = require(script.Parent:WaitForChild("SahurService"))
@@ -109,6 +117,7 @@ local function getSahur()
                 notice(player,"Could not add Sahur. Make room in your backpack.");return
             end
             Quests.RecordCatch(data,Config,record,"Dunes",workspace:GetServerTimeNow(),player.UserId)
+            SeasonPass.Record(data, Config, record, workspace:GetServerTimeNow())
             local award = CatchLedger.Commit(data,Config,token)
             sync(player)
             if award then send(player,"Caught",award) end
@@ -296,6 +305,7 @@ local function catchFish(player, s)
     -- non-yielding transaction saves the reservation and quest progress together.
     -- Neither preview commands nor catch recovery call RecordCatch again.
     Quests.RecordCatch(data, Config, record, s.ZoneId, workspace:GetServerTimeNow(), player.UserId)
+    SeasonPass.Record(data, Config, record, workspace:GetServerTimeNow())
     syncQuests(player, data)
     if s.CastPayload then Update:FireAllClients("CastEnd",{UserId=player.UserId,Id=s.Id});s.CastPayload=nil end
     if s.Bobber then s.Bobber:Destroy();s.Bobber=nil end
@@ -376,6 +386,10 @@ end
 Action.OnServerEvent:Connect(function(player, kind, id, value)
     if type(kind) ~= "string" or not limitsPerSecond[kind] or not allow(player, kind, limitsPerSecond[kind]) then return end
     if kind == "Dodge" then dodges:Request(player, id, value, workspace:GetServerTimeNow()); return end
+    if kind == "Pass" then
+        season:Request(player, id, value, workspace:GetServerTimeNow())
+        return
+    end
     if kind == "WeaponBuy" then weaponShop:Buy(player, value); return end
     if kind == "NPCChoice" then dialogues:Request(player,id,value); return end
     if kind == "Ready" then
@@ -541,6 +555,7 @@ Players.PlayerRemoving:Connect(function(player)
         Quests.AddActivity(data, Config, questActivity[player], workspace:GetServerTimeNow(), player.UserId)
     end
     questActivity[player] = nil; questSentAt[player] = nil
+    season:Remove(player)
     Profiles.Save(player, true)
 end)
 for _, player in ipairs(Players:GetPlayers()) do task.spawn(playerAdded, player) end
@@ -554,6 +569,7 @@ RunService.Heartbeat:Connect(function()
         if data then
             local now = workspace:GetServerTimeNow()
             local _, reset = Quests.Ensure(data, Config, now, player.UserId)
+            if not data.Season or data.Season.Day ~= math.floor(now / 86400) then reset = true end
             local seconds = questActivity[player] or 0
             questActivity[player] = nil
             local changed = seconds > 0 and Quests.AddActivity(data, Config, seconds, now, player.UserId)

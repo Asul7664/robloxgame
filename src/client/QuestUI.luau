@@ -1,6 +1,7 @@
--- Read-only journal. Assignments and money are handled through NPC conversations.
+-- NPC assignments stay read-only. Pass buttons request server-side claims.
 local QuestUI = {}
 QuestUI.__index = QuestUI
+local SeasonPanel = require(script.Parent:WaitForChild("SeasonPanel"))
 
 local C = require(game:GetService("ReplicatedStorage"):WaitForChild("QuietCove"):WaitForChild("VisualTheme")).UI
 local function make(class, props, parent)
@@ -80,11 +81,27 @@ function QuestUI:_badge()
     for _,coins in pairs(self.Data and self.Data.PendingRewards or {}) do
         if type(coins)=="number" and coins>0 then ready+=1 end
     end
+    local pass = self.Data and self.Data.Pass
+    if pass and (pass.Free.Available > 0 or (pass.PaidStatus == "Active" and pass.Premium.Available > 0)) then
+        ready += 1
+    end
     self.Button.Text = ready > 0 and ("QUESTS · " .. ready) or "QUESTS"
     self.Button.BackgroundColor3 = ready > 0 and C.Gold or C.Panel
     self.Button.TextColor3 = ready > 0 and C.Bg or C.Aqua
 end
+function QuestUI:_clock(period)
+    local now = self:_serverNow()
+    if self.Period == "Pass" then
+        local minutes = math.max(0, math.ceil((period.EndsAt-now)/60))
+        self.Countdown.Text = string.format("Season %s  ·  %dd %dh %dm left\nDaily reset at 00:00 UTC",
+            period.Key, math.floor(minutes/1440), math.floor(minutes/60)%24, minutes%60)
+    else
+        self.Countdown.Text = resetText(self.Period, period.ResetAt-now)
+    end
+end
 function QuestUI:_render()
+    self.Footer.Text = self.Period == "Pass" and "Daily XP is automatic. Claim each track before reset."
+        or "Accept quests from an NPC, then return to collect your rewards. Track your progress here."
     local scrollPosition = self.List.CanvasPosition
     for _, child in ipairs(self.List:GetChildren()) do
         if not child:IsA("UIListLayout") then child:Destroy() end
@@ -99,7 +116,12 @@ function QuestUI:_render()
         self.Countdown.Text = "Your progress is saved between visits"
         return
     end
-    self.Countdown.Text = resetText(self.Period, period.ResetAt - self:_serverNow())
+    self:_clock(period)
+    if self.Period == "Pass" then
+        SeasonPanel.Render(self, period, {Colors=C, Label=label, Button=button, Make=make, Corner=corner})
+        self.List.CanvasPosition = scrollPosition
+        return
+    end
     local names={merchant="Mara",rodsmith="Lev",captain="Captain Miron"}
     local outstanding={}
     for _,giver in ipairs({"merchant","rodsmith","captain"}) do
@@ -173,7 +195,7 @@ function QuestUI:Step()
     if not self:IsOpen() then return end
     local period = self.Data and self.Data[self.Period]
     if period then
-        self.Countdown.Text = resetText(self.Period, period.ResetAt - self:_serverNow())
+        self:_clock(period)
         local expired = self:_serverNow() >= period.ResetAt
         if expired ~= self.Expired then self.Expired = expired; dirty = true end
     end
@@ -202,10 +224,10 @@ function QuestUI.new(gui, config, _legacyClaimCallback, callbacks)
     title.Font = Enum.Font.GothamBold
     button(self.Host, "×", UDim2.fromOffset(44, 44), UDim2.new(1, -52, 0, 4), C.Gold).Activated:Connect(function() self:Close() end)
     self.Tabs = {}
-    for index, entry in ipairs({{"Daily", "DAILY"}, {"Weekly", "WEEKLY"}}) do
+    for index, entry in ipairs({{"Daily", "DAILY"}, {"Weekly", "WEEKLY"}, {"Pass", "PASS"}}) do
         local name = entry[1]
-        local tab = button(self.Host, entry[2], UDim2.new(0.5, -21, 0, 34),
-            UDim2.new((index - 1) * 0.5, index == 1 and 16 or 5, 0, 51), C.Panel)
+        local tab = button(self.Host, entry[2], UDim2.new(1/3, -16, 0, 40),
+            UDim2.new((index - 1)/3, 16 - (index - 1)*8, 0, 51), C.Panel)
         self.Tabs[name] = tab
         tab.Activated:Connect(function()
             self.Period = name
@@ -221,7 +243,7 @@ function QuestUI.new(gui, config, _legacyClaimCallback, callbacks)
         CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 4, ScrollBarImageColor3 = C.Aqua, ScrollingDirection = Enum.ScrollingDirection.Y}, self.Host)
     make("UIListLayout", {Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder}, self.List)
-    label(self.Host, "Accept quests from an NPC, then return to collect your rewards. Track your progress here.",
+    self.Footer = label(self.Host, "",
         UDim2.new(1, -32, 0, 30), UDim2.new(0, 16, 1, -34), 11, C.Muted)
     self.Button.Activated:Connect(function() self:Toggle() end)
     return self

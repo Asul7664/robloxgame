@@ -8,6 +8,7 @@ local CatchLedger = require(game:GetService("ReplicatedStorage"):WaitForChild("Q
 local Quests = require(game:GetService("ReplicatedStorage"):WaitForChild("QuietCove"):WaitForChild("Quests"))
 local WeaponCatalog = require(game:GetService("ReplicatedStorage"):WaitForChild("QuietCove"):WaitForChild("WeaponCatalog"))
 local TesterAccess = require(script.Parent:WaitForChild("TesterAccess"))
+local SeasonPass = require(script.Parent:WaitForChild("SeasonPass"))
 local Profiles = {Records = {}}
 local memoryOnly = RunService:IsStudio() and not Config.SaveInStudio
 local store = nil
@@ -63,6 +64,9 @@ local function clean(raw)
     -- their bag entry must preserve that progress, never count it a second time.
     data.Quests = Quests.Clean(raw.Quests)
     CatchLedger.Recover(data, Config, raw)
+    data.Season = SeasonPass.Clean(raw.Season, Config, workspace:GetServerTimeNow())
+    data.SahurQualified = raw.SahurQualified == true
+    SeasonPass.Collection(data, Config)
     return data
 end
 function Profiles.Get(player)
